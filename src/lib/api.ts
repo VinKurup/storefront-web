@@ -4,6 +4,8 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 export type DeliveryOffsetMode = 'PASSTHROUGH' | 'ABSORB_ALL' | 'FIXED_OFFSET' | 'FREE_OVER_THRESHOLD';
 
+export type PaymentMethod = 'ONLINE' | 'IN_STORE';
+
 export interface Restaurant {
   id: string;
   name: string;
@@ -21,6 +23,7 @@ export interface Restaurant {
   timezone: string;
   isActive: boolean;
   deliveryEnabled: boolean;
+  acceptedPaymentMethods: PaymentMethod[];
   organization?: {
     id: string;
     brandProfile?: Record<string, unknown>;
@@ -180,44 +183,47 @@ export async function fetchDeliveryQuote(args: {
   return res.json();
 }
 
-export async function createOrder(
-  order: {
-    restaurantId: string;
-    type?: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
-    customerName: string;
-    customerPhone: string;
-    customerEmail?: string;
-    deliveryAddress?: string;
-    deliveryLat?: number;
-    deliveryLng?: number;
-    items: Array<{
-      menuItemId?: string;
+export interface CheckoutRequest {
+  restaurantId: string;
+  type?: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
+  paymentMethod: PaymentMethod;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  items: Array<{
+    menuItemId?: string;
+    name: string;
+    quantity: number;
+    unitPriceInCents: number;
+    modifiers?: Array<{
+      modifierId?: string;
       name: string;
-      quantity: number;
-      unitPriceInCents: number;
-      modifiers?: Array<{
-        modifierId?: string;
-        name: string;
-        priceInCents: number;
-        quantity?: number;
-      }>;
+      priceInCents: number;
+      quantity?: number;
     }>;
-    subtotalInCents: number;
-    taxInCents: number;
-    deliveryFeeInCents?: number;
-    courierCostInCents?: number;
-    totalInCents: number;
-  },
-  shopperToken?: string | null,
-) {
+  }>;
+  subtotalInCents: number;
+  taxInCents: number;
+  totalInCents: number;
+  notes?: string;
+}
+
+export type CheckoutResponse =
+  | { orderId: string; paymentMethod: 'IN_STORE' }
+  | { orderId: string; paymentMethod: 'ONLINE'; clientSecret: string; paymentIntentId: string };
+
+export async function checkout(req: CheckoutRequest, shopperToken?: string | null): Promise<CheckoutResponse> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (shopperToken) headers.Authorization = `Bearer ${shopperToken}`;
-  const res = await fetch(`${API_URL}/v1/orders`, {
+  const res = await fetch(`${API_URL}/v1/payments/checkout`, {
     method: 'POST',
     headers,
-    body: JSON.stringify(order),
+    body: JSON.stringify(req),
   });
-  if (!res.ok) throw new Error('Failed to place order');
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? 'Failed to start checkout');
+  }
   return res.json();
 }
 

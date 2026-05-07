@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { SignInButton, UserButton, useAuth, useUser } from '@clerk/react';
 import {
-  fetchDeliveryQuote,
-  createOrder,
+  checkout,
   formatPrice,
   cartKey,
   cartItemTotal,
@@ -13,9 +14,11 @@ import type {
   SelectedModifier,
   Restaurant,
   MenuCategory,
-  DeliveryQuote,
+  PaymentMethod,
 } from '#/lib/api';
+import { checkoutSchema, type CheckoutFormValues } from '#/lib/checkout-schema';
 import { ModifierModal } from './ModifierModal';
+import { PaymentStep } from './PaymentStep';
 
 const TAX_RATE = 0.05;
 
@@ -24,29 +27,52 @@ interface MenuAndCartProps {
   categories: MenuCategory[];
 }
 
+type CheckoutStep =
+  | { kind: 'form' }
+  | { kind: 'paying'; clientSecret: string; orderId: string }
+  | { kind: 'done'; paymentMethod: PaymentMethod };
+
 export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
   const { isSignedIn, user } = useUser();
   const { getToken } = useAuth();
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerAddress, setCustomerAddress] = useState('');
+  const [step, setStep] = useState<CheckoutStep>({ kind: 'form' });
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [orderPlaced, setOrderPlaced] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
-  const [deliveryQuote, setDeliveryQuote] = useState<DeliveryQuote | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
 
+  // Restaurant determines which payment methods are offered. If only one is
+  // accepted, default to it; otherwise default to ONLINE if available.
+  const acceptedMethods = restaurant.acceptedPaymentMethods ?? ['ONLINE', 'IN_STORE'];
+  const defaultPaymentMethod: PaymentMethod = acceptedMethods.includes('ONLINE')
+    ? 'ONLINE'
+    : 'IN_STORE';
+
+  const form = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutSchema),
+    mode: 'onBlur',
+    defaultValues: {
+      paymentMethod: defaultPaymentMethod,
+      customerName: '',
+      customerPhone: '',
+      customerEmail: '',
+    },
+  });
+
+  const paymentMethod = form.watch('paymentMethod');
+
+  // Prefill from signed-in Clerk profile (only fills empty fields).
   useEffect(() => {
     if (!isSignedIn || !user) return;
     const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
-    setCustomerName((prev) => prev || fullName);
+    if (fullName && !form.getValues('customerName')) form.setValue('customerName', fullName);
     const phone = user.primaryPhoneNumber?.phoneNumber;
-    if (phone) setCustomerPhone((prev) => prev || phone);
-  }, [isSignedIn, user]);
+    if (phone && !form.getValues('customerPhone')) form.setValue('customerPhone', phone);
+    const email = user.primaryEmailAddress?.emailAddress;
+    if (email && !form.getValues('customerEmail')) form.setValue('customerEmail', email);
+  }, [isSignedIn, user, form]);
 
   const handleAddItem = (item: MenuItem) => {
     if (item.modifierGroups.length > 0) {
@@ -89,68 +115,27 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
 
   const subtotalCents = cart.reduce((sum, c) => sum + cartItemTotal(c), 0);
   const taxCents = Math.round(subtotalCents * TAX_RATE);
-  const deliveryFeeCents = deliveryQuote?.available ? deliveryQuote.customerDeliveryLineInCents : 0;
-  const courierCostCents = deliveryQuote?.available ? deliveryQuote.courierCostInCents : 0;
-  const totalCents = subtotalCents + taxCents + deliveryFeeCents;
-
-  useEffect(() => {
-    if (subtotalCents <= 0 || !customerAddress || !customerPhone) {
-      setDeliveryQuote(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      setQuoteLoading(true);
-      fetchDeliveryQuote({
-        restaurantId: restaurant.id,
-        address: customerAddress,
-        // TODO: geocode the customer's typed address; we send restaurant lat/lng so the
-        // local radius check passes — DoorDash does the real distance check via the address.
-        lat: restaurant.lat,
-        lng: restaurant.lng,
-        subtotalInCents: subtotalCents,
-        phone: customerPhone,
-      })
-        .then((q) => {
-          if (!cancelled) setDeliveryQuote(q);
-        })
-        .catch(() => {
-          if (!cancelled) setDeliveryQuote(null);
-        })
-        .finally(() => {
-          if (!cancelled) setQuoteLoading(false);
-        });
-    }, 600);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [restaurant.id, restaurant.lat, restaurant.lng, customerAddress, customerPhone, subtotalCents]);
+  const totalCents = subtotalCents + taxCents;
 
   const filteredCategories = activeCategory
     ? categories.filter((c) => c.id === activeCategory)
     : categories;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = form.handleSubmit(async (values) => {
     if (cart.length === 0) return;
-
     setSubmitting(true);
-    setError(null);
+    setSubmitError(null);
 
     try {
       const shopperToken = isSignedIn ? await getToken() : null;
-      await createOrder(
+      const result = await checkout(
         {
           restaurantId: restaurant.id,
-          type: 'DELIVERY',
-          customerName,
-          customerPhone,
-          customerEmail: user?.primaryEmailAddress?.emailAddress,
-          deliveryAddress: customerAddress,
-          // TODO: geocode the typed address. Restaurant lat/lng is a placeholder.
-          deliveryLat: restaurant.lat,
-          deliveryLng: restaurant.lng,
+          type: 'PICKUP',
+          paymentMethod: values.paymentMethod,
+          customerName: values.customerName,
+          customerPhone: values.customerPhone,
+          customerEmail: values.customerEmail || undefined,
           items: cart.map((c) => ({
             menuItemId: c.menuItemId,
             name: c.name,
@@ -165,32 +150,41 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
           })),
           subtotalInCents: subtotalCents,
           taxInCents: taxCents,
-          deliveryFeeInCents: deliveryFeeCents,
-          courierCostInCents: courierCostCents,
           totalInCents: totalCents,
         },
         shopperToken,
       );
-      setOrderPlaced(true);
-      setCart([]);
-    } catch {
-      setError('Something went wrong. Please try again.');
+
+      if (result.paymentMethod === 'IN_STORE') {
+        setStep({ kind: 'done', paymentMethod: 'IN_STORE' });
+        setCart([]);
+      } else {
+        setStep({ kind: 'paying', clientSecret: result.clientSecret, orderId: result.orderId });
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setSubmitting(false);
     }
-  };
+  });
 
-  if (orderPlaced) {
+  if (step.kind === 'done') {
+    const phone = form.getValues('customerPhone');
     return (
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
         <div className="mb-6 text-5xl">✓</div>
         <h1 className="mb-3 font-serif text-3xl font-bold text-[var(--color-primary)]">Order placed</h1>
         <p className="mb-8 text-[var(--color-muted)]">
-          We're finding a driver. You'll get a text at{' '}
-          <strong className="text-[var(--color-primary)]">{customerPhone}</strong> with updates.
+          {step.paymentMethod === 'ONLINE'
+            ? "We've received your payment. We'll text "
+            : "Pay when you pick up. We'll text "}
+          <strong className="text-[var(--color-primary)]">{phone}</strong> when your order is ready.
         </p>
         <button
-          onClick={() => setOrderPlaced(false)}
+          onClick={() => {
+            setStep({ kind: 'form' });
+            form.reset();
+          }}
           className="rounded bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
         >
           Place another order
@@ -318,6 +312,10 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
                 </SignInButton>
               )}
             </div>
+            <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
+              Pickup at <strong className="text-[var(--color-primary)]">{restaurant.name}</strong>
+              {restaurant.address && <> — {restaurant.address}</>}
+            </p>
             {!isSignedIn && (
               <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
                 Sign in to save your details and earn loyalty points on every order.
@@ -347,12 +345,14 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-[var(--color-primary)]">{formatPrice(cartItemTotal(item))}</span>
-                          <button
-                            onClick={() => removeFromCart(item.cartKey)}
-                            className="text-gray-400 hover:text-red-500"
-                          >
-                            ×
-                          </button>
+                          {step.kind === 'form' && (
+                            <button
+                              onClick={() => removeFromCart(item.cartKey)}
+                              className="text-gray-400 hover:text-red-500"
+                            >
+                              ×
+                            </button>
+                          )}
                         </div>
                       </div>
                       {item.modifiers.length > 0 && (
@@ -378,68 +378,35 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
                     <span>Tax</span>
                     <span>{formatPrice(taxCents)}</span>
                   </div>
-                  <div className="flex justify-between text-[var(--color-muted)]">
-                    <span>Delivery fee</span>
-                    <span>
-                      {quoteLoading
-                        ? '…'
-                        : !customerAddress || !customerPhone
-                          ? 'Enter address & phone'
-                          : deliveryQuote && !deliveryQuote.available
-                            ? deliveryQuote.reason === 'out_of_range'
-                              ? 'Out of range'
-                              : deliveryQuote.reason === 'delivery_disabled'
-                                ? 'Pickup only'
-                                : 'Unavailable'
-                            : formatPrice(deliveryFeeCents)}
-                    </span>
-                  </div>
                   <div className="flex justify-between font-semibold text-[var(--color-primary)]">
                     <span>Total</span>
                     <span>{formatPrice(totalCents)}</span>
                   </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="mt-5 space-y-3">
-                  <input
-                    type="text"
-                    placeholder="Your name"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-                  />
-                  <input
-                    type="tel"
-                    placeholder="Phone number"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Delivery address"
-                    required
-                    value={customerAddress}
-                    onChange={(e) => setCustomerAddress(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-                  />
-
-                  {error && <p className="text-sm text-red-500">{error}</p>}
-
-                  <button
-                    type="submit"
-                    disabled={submitting || !deliveryQuote?.available}
-                    className="w-full rounded bg-[var(--color-primary)] py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-50"
-                  >
-                    {submitting
-                      ? 'Placing order...'
-                      : !deliveryQuote?.available
-                        ? 'Delivery unavailable'
-                        : `Place Order — ${formatPrice(totalCents)}`}
-                  </button>
-                </form>
+                <div className="mt-5">
+                  {step.kind === 'paying' ? (
+                    <PaymentStep
+                      clientSecret={step.clientSecret}
+                      totalInCents={totalCents}
+                      onSuccess={() => {
+                        setStep({ kind: 'done', paymentMethod: 'ONLINE' });
+                        setCart([]);
+                      }}
+                      onBack={() => setStep({ kind: 'form' })}
+                    />
+                  ) : (
+                    <CheckoutForm
+                      form={form}
+                      acceptedMethods={acceptedMethods}
+                      paymentMethod={paymentMethod}
+                      submitting={submitting}
+                      submitError={submitError}
+                      totalCents={totalCents}
+                      onSubmit={onSubmit}
+                    />
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -457,5 +424,101 @@ export function MenuAndCart({ restaurant, categories }: MenuAndCartProps) {
         />
       )}
     </>
+  );
+}
+
+interface CheckoutFormProps {
+  form: ReturnType<typeof useForm<CheckoutFormValues>>;
+  acceptedMethods: PaymentMethod[];
+  paymentMethod: PaymentMethod;
+  submitting: boolean;
+  submitError: string | null;
+  totalCents: number;
+  onSubmit: (e?: React.BaseSyntheticEvent) => void;
+}
+
+function CheckoutForm({
+  form,
+  acceptedMethods,
+  paymentMethod,
+  submitting,
+  submitError,
+  totalCents,
+  onSubmit,
+}: CheckoutFormProps) {
+  const { register, formState: { errors } } = form;
+  const inputClass =
+    'w-full rounded border border-[var(--color-border)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]';
+  const errorClass = 'mt-0.5 text-xs text-red-500';
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-3" noValidate>
+      <div>
+        <input
+          type="text"
+          placeholder="Your name"
+          autoComplete="name"
+          {...register('customerName')}
+          className={inputClass}
+        />
+        {errors.customerName && <p className={errorClass}>{errors.customerName.message}</p>}
+      </div>
+
+      <div>
+        <input
+          type="tel"
+          placeholder="Phone number"
+          autoComplete="tel"
+          {...register('customerPhone')}
+          className={inputClass}
+        />
+        {errors.customerPhone && <p className={errorClass}>{errors.customerPhone.message}</p>}
+      </div>
+
+      <div>
+        <input
+          type="email"
+          placeholder="Email (optional)"
+          autoComplete="email"
+          {...register('customerEmail')}
+          className={inputClass}
+        />
+        {errors.customerEmail && <p className={errorClass}>{errors.customerEmail.message}</p>}
+      </div>
+
+      {acceptedMethods.length > 1 && (
+        <fieldset className="rounded border border-[var(--color-border)] p-3">
+          <legend className="px-1 text-xs font-semibold text-[var(--color-muted)]">Payment</legend>
+          <div className="space-y-1.5">
+            {acceptedMethods.includes('ONLINE') && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--color-primary)]">
+                <input type="radio" value="ONLINE" {...register('paymentMethod')} />
+                Pay online now
+              </label>
+            )}
+            {acceptedMethods.includes('IN_STORE') && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--color-primary)]">
+                <input type="radio" value="IN_STORE" {...register('paymentMethod')} />
+                Pay in-store at pickup
+              </label>
+            )}
+          </div>
+        </fieldset>
+      )}
+
+      {submitError && <p className="text-sm text-red-500">{submitError}</p>}
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded bg-[var(--color-primary)] py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-50"
+      >
+        {submitting
+          ? 'Working…'
+          : paymentMethod === 'ONLINE'
+            ? `Continue to payment — ${formatPrice(totalCents)}`
+            : `Place order — ${formatPrice(totalCents)}`}
+      </button>
+    </form>
   );
 }

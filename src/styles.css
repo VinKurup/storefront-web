@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-serif: Georgia, serif;
+  --color-primary: #1A1A1A;
+  --color-accent: #C5A059;
+  --color-surface: #F5F5F5;
+  --color-border: #E5E5E5;
+  --color-muted: #71717A;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  background-color: #FAFAFA;
+  -webkit-font-smoothing: antialiased;
+}

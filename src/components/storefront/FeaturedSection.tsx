@@ -1,6 +1,6 @@
 import type { StorefrontTheme, MenuCategory } from '#/lib/api'
 import { formatPrice } from '#/lib/api'
-import { sectionPadding, borderRadiusClass, accent } from './theme-utils'
+import { sectionPadding, borderRadiusClass, accent, headingFontFamily, typographyClass } from './theme-utils'
 
 interface FeaturedSectionProps {
   props: Record<string, unknown>
@@ -29,16 +29,16 @@ export function FeaturedSection({ props, theme, categories }: FeaturedSectionPro
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 text-center">
           <h2
-            className="text-3xl font-bold"
+            className={typographyClass('sectionHeading', theme)}
             style={{
               color: theme?.primaryColor,
-              fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+              fontFamily: headingFontFamily(theme),
             }}
           >
             {heading}
           </h2>
           {subtitle && (
-            <p className="mt-2 text-lg" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
+            <p className={`mt-2 ${typographyClass('subtitle', theme)}`} style={{ color: theme?.textColor ?? '#4A4A4A' }}>
               {subtitle}
             </p>
           )}
@@ -73,7 +73,7 @@ export function FeaturedSection({ props, theme, categories }: FeaturedSectionPro
                     {item.name}
                   </h3>
                   {item.description && (
-                    <p className="mt-1 line-clamp-2 text-sm" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
+                    <p className={`mt-1 line-clamp-2 ${typographyClass('caption', theme)}`} style={{ color: theme?.textColor ?? '#4A4A4A' }}>
                       {item.description}
                     </p>
                   )}

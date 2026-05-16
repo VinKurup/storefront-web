@@ -1,5 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api'
-import { sectionPadding } from './theme-utils'
+import { sectionPadding, headingFontFamily, typographyClass } from './theme-utils'
 
 interface HoursSectionProps {
   props: Record<string, unknown>
@@ -14,17 +14,17 @@ export function HoursSection({ props, theme, restaurant }: HoursSectionProps) {
     <section className={sectionPadding(theme)} style={{ backgroundColor: theme?.backgroundColor }}>
       <div className="mx-auto max-w-3xl text-center">
         <h2
-          className="mb-6 text-3xl font-bold"
+          className={`mb-6 ${typographyClass('sectionHeading', theme)}`}
           style={{
             color: theme?.primaryColor,
-            fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+            fontFamily: headingFontFamily(theme),
           }}
         >
           {heading}
         </h2>
 
         <div className="space-y-2" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
-          <p className="text-lg font-medium" style={{ color: theme?.primaryColor }}>
+          <p className={`${typographyClass('subtitle', theme)} font-medium`} style={{ color: theme?.primaryColor }}>
             {restaurant.name}
           </p>
           <p>{restaurant.address}{restaurant.address2 ? `, ${restaurant.address2}` : ''}</p>

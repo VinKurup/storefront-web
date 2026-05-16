@@ -1,5 +1,5 @@
 import type { StorefrontTheme } from '#/lib/api';
-import { sectionPadding, borderRadiusClass, accent } from './theme-utils';
+import { sectionPadding, borderRadiusClass, accent, headingFontFamily, typographyClass } from './theme-utils';
 
 interface Testimonial {
   quote: string;
@@ -28,16 +28,16 @@ export function TestimonialsSection({ props, theme }: TestimonialsSectionProps) 
       <div className="mx-auto max-w-6xl">
         <div className="mb-10 text-center">
           <h2
-            className="text-3xl font-bold"
+            className={typographyClass('sectionHeading', theme)}
             style={{
               color: theme?.primaryColor,
-              fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+              fontFamily: headingFontFamily(theme),
             }}
           >
             {heading}
           </h2>
           {subtitle && (
-            <p className="mt-2 text-lg" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
+            <p className={`mt-2 ${typographyClass('subtitle', theme)}`} style={{ color: theme?.textColor ?? '#4A4A4A' }}>
               {subtitle}
             </p>
           )}
@@ -50,7 +50,7 @@ export function TestimonialsSection({ props, theme }: TestimonialsSectionProps) 
               className={`flex flex-col border border-[var(--color-border)] bg-white p-6 ${radius}`}
             >
               <blockquote
-                className="flex-1 text-lg leading-relaxed"
+                className={`flex-1 ${typographyClass('body', theme)}`}
                 style={{ color: theme?.textColor ?? '#1A1A1A' }}
               >
                 <span style={{ color: accent(theme) }}>“</span>
@@ -66,7 +66,7 @@ export function TestimonialsSection({ props, theme }: TestimonialsSectionProps) 
                       className="h-10 w-10 rounded-full object-cover"
                     />
                   )}
-                  <div className="text-sm">
+                  <div className={typographyClass('caption', theme)}>
                     {t.name && (
                       <div className="font-semibold" style={{ color: theme?.primaryColor }}>
                         {t.name}

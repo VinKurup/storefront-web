@@ -1,5 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api'
-import { primary } from './theme-utils'
+import { primary, headingFontFamily, typographyClass } from './theme-utils'
 
 interface HeroSectionProps {
   props: Record<string, unknown>
@@ -55,12 +55,12 @@ export function HeroSection({ props, theme, restaurant }: HeroSectionProps) {
           />
         )}
         <h1
-          className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl"
-          style={{ fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined }}
+          className={`${typographyClass('display', theme)} text-white`}
+          style={{ fontFamily: headingFontFamily(theme) }}
         >
           {headline}
         </h1>
-        <p className="text-lg text-white/80 sm:text-xl">{subtitle}</p>
+        <p className={`${typographyClass('subtitle', theme)} text-white/80`}>{subtitle}</p>
       </div>
     </section>
   )

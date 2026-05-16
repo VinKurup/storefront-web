@@ -1,5 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api';
-import { borderRadiusClass, primary } from './theme-utils';
+import { borderRadiusClass, primary, headingFontFamily, typographyClass, contrastText } from './theme-utils';
 
 interface SplitHeroSectionProps {
   props: Record<string, unknown>;
@@ -40,22 +40,22 @@ export function SplitHeroSection({ props, theme, restaurant }: SplitHeroSectionP
   const copyBlock = (
     <div className="flex flex-1 flex-col justify-center">
       <h1
-        className="text-4xl font-bold tracking-tight sm:text-5xl"
+        className={typographyClass('display', theme)}
         style={{
           color: theme?.primaryColor,
-          fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+          fontFamily: headingFontFamily(theme),
         }}
       >
         {headline}
       </h1>
-      <p className="mt-4 text-lg" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
+      <p className={`mt-4 ${typographyClass('subtitle', theme)}`} style={{ color: theme?.textColor ?? '#4A4A4A' }}>
         {subtitle}
       </p>
       <button
         type="button"
         onClick={handleCta}
-        className={`mt-6 inline-block self-start px-8 py-3 text-lg font-semibold text-white transition hover:opacity-90 ${radius}`}
-        style={{ backgroundColor: primary(theme) }}
+        className={`mt-6 inline-block self-start px-8 py-3 text-lg font-semibold transition hover:opacity-90 ${radius}`}
+        style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
       >
         {ctaText}
       </button>

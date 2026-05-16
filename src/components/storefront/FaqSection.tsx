@@ -1,5 +1,5 @@
 import type { StorefrontTheme } from '#/lib/api';
-import { sectionPadding, borderRadiusClass } from './theme-utils';
+import { sectionPadding, borderRadiusClass, headingFontFamily, typographyClass } from './theme-utils';
 
 interface FaqItem {
   question: string;
@@ -26,10 +26,10 @@ export function FaqSection({ props, theme }: FaqSectionProps) {
     <section className={sectionPadding(theme)} style={{ backgroundColor: theme?.backgroundColor }}>
       <div className="mx-auto max-w-3xl">
         <h2
-          className="mb-8 text-center text-3xl font-bold"
+          className={`mb-8 text-center ${typographyClass('sectionHeading', theme)}`}
           style={{
             color: theme?.primaryColor,
-            fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+            fontFamily: headingFontFamily(theme),
           }}
         >
           {heading}

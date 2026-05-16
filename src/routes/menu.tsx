@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTheme } from '#/lib/useTheme';
+import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
 import { MenuAndCart } from '#/components/MenuAndCart';
 import { storefrontByHostQuery } from './__root';
 
@@ -21,6 +22,7 @@ function MenuPage() {
   const { data } = useSuspenseQuery(storefrontByHostQuery(window.location.host));
   const { storefront, restaurant, menu } = data;
   useTheme(storefront.theme);
+  const isOpenStatus = useRestaurantIsOpen(restaurant.id);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -30,7 +32,7 @@ function MenuPage() {
           {restaurant.address}, {restaurant.city}
         </p>
       </div>
-      <MenuAndCart restaurant={restaurant} categories={menu} />
+      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} />
     </div>
   );
 }

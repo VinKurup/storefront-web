@@ -1,5 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api';
-import { sectionPadding, borderRadiusClass, primary } from './theme-utils';
+import { sectionPadding, borderRadiusClass, primary, headingFontFamily, typographyClass, contrastText } from './theme-utils';
 
 interface ReservationSectionProps {
   props: Record<string, unknown>;
@@ -33,23 +33,23 @@ export function ReservationSection({ props, theme, restaurant }: ReservationSect
     <section className={sectionPadding(theme)} style={{ backgroundColor: theme?.backgroundColor }}>
       <div className="mx-auto max-w-3xl text-center">
         <h2
-          className="text-3xl font-bold"
+          className={typographyClass('sectionHeading', theme)}
           style={{
             color: theme?.primaryColor,
-            fontFamily: theme?.headingFont ? `"${theme.headingFont}", serif` : undefined,
+            fontFamily: headingFontFamily(theme),
           }}
         >
           {heading}
         </h2>
-        <p className="mt-3 text-lg" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
+        <p className={`mt-3 ${typographyClass('subtitle', theme)}`} style={{ color: theme?.textColor ?? '#4A4A4A' }}>
           {text}
         </p>
         <a
           href={href}
           target={mode === 'external' ? '_blank' : undefined}
           rel={mode === 'external' ? 'noopener noreferrer' : undefined}
-          className={`mt-6 inline-block px-8 py-3 text-lg font-semibold text-white transition hover:opacity-90 ${radius}`}
-          style={{ backgroundColor: primary(theme) }}
+          className={`mt-6 inline-block px-8 py-3 text-lg font-semibold transition hover:opacity-90 ${radius}`}
+          style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
         >
           {buttonText}
         </a>

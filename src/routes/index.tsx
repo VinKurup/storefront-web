@@ -1,7 +1,12 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useState } from 'react';
+import { createFileRoute, redirect, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTheme } from '#/lib/useTheme';
+import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
 import { SectionRenderer } from '#/components/storefront/SectionRenderer';
+import { StorefrontHeader } from '#/components/storefront/StorefrontHeader';
+import { StorefrontFooter } from '#/components/storefront/StorefrontFooter';
+import { OrderDrawer } from '#/components/storefront/OrderDrawer';
 import { MenuAndCart } from '#/components/MenuAndCart';
 import { storefrontByHostQuery } from './__root';
 
@@ -34,6 +39,17 @@ function StorefrontHome() {
   const { storefront, restaurant, menu } = data;
   useTheme(storefront.theme);
 
+  const isOpenStatus = useRestaurantIsOpen(restaurant.id);
+  const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Defense in depth: even if a stale child invokes onOrderClick, drop the
+  // call when the restaurant isn't currently accepting orders.
+  const handleOrderClick = () => {
+    if (isClosed) return;
+    setDrawerOpen(true);
+  };
+
   const sections = storefront.sections;
 
   if (sections?.length) {
@@ -46,17 +62,35 @@ function StorefrontHome() {
             : undefined,
         }}
       >
+        {storefront.header && (
+          <StorefrontHeader header={storefront.header} theme={storefront.theme} restaurant={restaurant} />
+        )}
         <SectionRenderer
           sections={sections}
           theme={storefront.theme}
           restaurant={restaurant}
           categories={menu}
-          menuContent={
-            <div className="mx-auto max-w-6xl px-4" data-section="menu">
-              <MenuAndCart restaurant={restaurant} categories={menu} />
-            </div>
-          }
+          onOrderClick={handleOrderClick}
+          isOpenStatus={isOpenStatus}
         />
+        {storefront.footer && (
+          <StorefrontFooter footer={storefront.footer} theme={storefront.theme} restaurant={restaurant} />
+        )}
+        <OrderDrawer
+          open={drawerOpen && !isClosed}
+          onClose={() => setDrawerOpen(false)}
+          restaurant={restaurant}
+          categories={menu}
+          isOpenStatus={isOpenStatus}
+        />
+        {restaurant.acceptsReservations && (
+          <Link
+            to="/book"
+            className="fixed bottom-6 right-6 z-40 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white shadow-lg hover:opacity-90"
+          >
+            Reserve a table
+          </Link>
+        )}
       </div>
     );
   }
@@ -64,13 +98,23 @@ function StorefrontHome() {
   // Fallback when the storefront has no sections configured: render header + menu.
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <div className="mb-8">
-        <h1 className="mb-1 font-serif text-3xl font-bold text-[var(--color-primary)]">{restaurant.name}</h1>
-        <p className="text-[var(--color-muted)]">
-          {restaurant.address}, {restaurant.city}
-        </p>
+      <div className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="mb-1 font-serif text-3xl font-bold text-[var(--color-primary)]">{restaurant.name}</h1>
+          <p className="text-[var(--color-muted)]">
+            {restaurant.address}, {restaurant.city}
+          </p>
+        </div>
+        {restaurant.acceptsReservations && (
+          <Link
+            to="/book"
+            className="rounded-lg border border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
+          >
+            Reserve a table →
+          </Link>
+        )}
       </div>
-      <MenuAndCart restaurant={restaurant} categories={menu} />
+      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} />
     </div>
   );
 }

@@ -24,6 +24,8 @@ export interface Restaurant {
   isActive: boolean;
   deliveryEnabled: boolean;
   acceptedPaymentMethods: PaymentMethod[];
+  acceptsReservations: boolean;
+  defaultTurnTimeMinutes: number;
   organization?: {
     id: string;
     brandProfile?: Record<string, unknown>;
@@ -43,6 +45,7 @@ export interface StorefrontTheme {
   heroImageUrl?: string;
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'full';
   spacing?: 'compact' | 'normal' | 'spacious';
+  headingStyle?: 'editorial' | 'modern' | 'friendly' | 'classic';
 }
 
 export interface StorefrontSection {
@@ -60,11 +63,37 @@ export interface StorefrontSection {
     | 'faq'
     | 'reservation'
     | 'split_hero'
-    | 'image_grid';
+    | 'full_bleed_banner'
+    | 'image_grid'
+    | 'carousel';
   props: Record<string, unknown>;
 }
 
 export type StorefrontMode = 'full' | 'ordering_only';
+
+export interface StorefrontNavItem {
+  label: string;
+  /** Must match a section.id; renderer uses it as an in-page anchor. */
+  anchor: string;
+}
+
+export interface StorefrontHeader {
+  logoUrl?: string;
+  logoAssetId?: string;
+  navItems?: StorefrontNavItem[];
+  sticky?: boolean;
+}
+
+export interface StorefrontSocialLink {
+  platform: string;
+  url: string;
+}
+
+export interface StorefrontFooter {
+  text?: string;
+  socialLinks?: StorefrontSocialLink[];
+  showPoweredBy?: boolean;
+}
 
 export interface Storefront {
   id: string;
@@ -72,6 +101,8 @@ export interface Storefront {
   customDomain?: string;
   theme?: StorefrontTheme;
   sections?: StorefrontSection[];
+  header?: StorefrontHeader;
+  footer?: StorefrontFooter;
   seoTitle?: string;
   seoDescription?: string;
   faviconUrl?: string;
@@ -113,6 +144,15 @@ export interface MenuCategory {
   name: string;
   description?: string;
   imageUrl?: string;
+  isActive: boolean;
+  // When false, the category renders in MenuDisplay (brand showcase) but is
+  // hidden from OrderFlow (the cart). Use for view-only categories like
+  // alcohol that aren't legal to sell online.
+  isOrderable: boolean;
+  // Time-of-day availability in the restaurant's local timezone, "HH:MM" 24h.
+  // Both null = always available. If from > to, the window crosses midnight.
+  availableFrom: string | null;
+  availableTo: string | null;
   items: Array<{ item: MenuItem; sortOrder: number }>;
 }
 
@@ -148,6 +188,56 @@ export interface StorefrontResponse {
 export async function fetchStorefrontByHost(host: string): Promise<StorefrontResponse> {
   const res = await fetch(`${API_URL}/v1/storefronts/by-host?host=${encodeURIComponent(host)}`);
   if (!res.ok) throw new Error('Storefront not found');
+  const data = await res.json();
+  if (data?.storefront) {
+    data.storefront.sections = normalizeSections(data.storefront.sections);
+  }
+  return data;
+}
+
+// sections is a Prisma JsonValue column — the agent (via MCP update_storefront)
+// can write any JSON shape, including a stringified array. Recover when we can,
+// drop to [] otherwise, so consumers never see a non-array.
+function normalizeSections(raw: unknown): StorefrontSection[] {
+  if (Array.isArray(raw)) return raw as StorefrontSection[];
+  if (typeof raw === 'string') {
+    const parsed = parseLenient(raw);
+    if (Array.isArray(parsed)) return parsed as StorefrontSection[];
+  }
+  return [];
+}
+
+// LLM-written JSON strings sometimes contain bogus escape sequences like `\s`
+// (the model meant `\n` but typo'd). Try strict parse first; on failure, strip
+// any backslash that isn't followed by a valid JSON escape character and retry.
+function parseLenient(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const repaired = raw.replace(/\\([^"\\/bfnrtu])/g, '$1');
+    try {
+      return JSON.parse(repaired);
+    } catch {
+      return null;
+    }
+  }
+}
+
+// ─── Open-status (operating hours + exceptions) ─────────────────────────────
+
+export interface IsOpenResult {
+  isOpen: boolean;
+  /** ISO timestamp when the restaurant next opens (or current open instant if open). */
+  opensAt?: string;
+  /** ISO timestamp when the restaurant closes (only present when isOpen=true). */
+  closesAt?: string;
+  /** Human-readable reason when an exception is in effect (e.g. "Canada Day"). */
+  reason?: string;
+}
+
+export async function fetchRestaurantIsOpen(restaurantId: string): Promise<IsOpenResult> {
+  const res = await fetch(`${API_URL}/v1/restaurants/public/${restaurantId}/is-open`);
+  if (!res.ok) throw new Error('Failed to fetch open status');
   return res.json();
 }
 
@@ -241,4 +331,59 @@ export function cartKey(menuItemId: string, modifiers: SelectedModifier[]): stri
 export function cartItemTotal(item: CartItem): number {
   const modifierTotal = item.modifiers.reduce((sum, m) => sum + m.priceInCents * (m.quantity || 1), 0);
   return (item.unitPriceInCents + modifierTotal) * item.qty;
+}
+
+// ─── Reservations (public storefront booking) ───────────────────────────────
+
+export interface AvailabilitySlot {
+  time: string;
+  available: boolean;
+}
+
+export interface AvailabilityResult {
+  slots: AvailabilitySlot[];
+  partySizeUnsupported: boolean;
+  closed: boolean;
+}
+
+export interface BookReservationInput {
+  partySize: number;
+  reservedAt: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  notes?: string;
+}
+
+export interface Reservation {
+  id: string;
+  reservedAt: string;
+  partySize: number;
+  customerName: string;
+  durationMinutes: number;
+  status: string;
+}
+
+export async function fetchAvailability(
+  slug: string,
+  date: string,
+  partySize: number,
+): Promise<AvailabilityResult> {
+  const params = new URLSearchParams({ date, partySize: String(partySize) });
+  const res = await fetch(`${API_URL}/v1/storefront/${slug}/availability?${params}`);
+  if (!res.ok) throw new Error('Failed to load availability');
+  return res.json();
+}
+
+export async function bookReservation(slug: string, dto: BookReservationInput): Promise<Reservation> {
+  const res = await fetch(`${API_URL}/v1/storefront/${slug}/reservations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dto),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? 'Failed to book reservation');
+  }
+  return res.json();
 }

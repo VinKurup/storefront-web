@@ -1,4 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api'
+import { typographyClass } from './theme-utils'
 
 interface FooterSectionProps {
   props: Record<string, unknown>
@@ -12,7 +13,7 @@ export function FooterSection({ props, theme, restaurant }: FooterSectionProps) 
 
   return (
     <footer
-      className="border-t px-4 py-8 text-center text-sm"
+      className={`border-t px-4 py-8 text-center ${typographyClass('caption', theme)}`}
       style={{
         borderColor: theme?.primaryColor ? `${theme.primaryColor}15` : '#E5E5E5',
         color: theme?.textColor ?? '#71717A',

@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTheme } from '#/lib/useTheme';
 import { storefrontByHostQuery } from './__root';
 import { ReservationFlow } from '#/components/storefront/ReservationFlow';
+import { headingFontFamily } from '#/components/storefront/theme-utils';
 
 /**
  * Standalone full-page reservation surface. Used for deep links (email
@@ -36,13 +37,13 @@ function BookPage() {
         <Link to="/" className="text-sm text-[var(--color-muted)] hover:underline">
           ← Back to {restaurant.name}
         </Link>
-        <h1 className="mt-2 font-serif text-3xl font-bold text-[var(--color-primary)]">
+        <h1 className="mt-2 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: headingFontFamily(storefront.theme) }}>
           Reserve a Table
         </h1>
         <p className="text-sm text-[var(--color-muted)]">{restaurant.name}</p>
       </div>
 
-      <ReservationFlow slug={restaurant.slug} restaurantName={restaurant.name} />
+      <ReservationFlow slug={restaurant.slug} restaurantName={restaurant.name} theme={storefront.theme} />
     </div>
   );
 }

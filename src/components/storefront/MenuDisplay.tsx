@@ -177,14 +177,6 @@ export function MenuDisplay({
                 ))}
               </>
             )}
-
-            <OrderCta
-              label={ctaLabel}
-              onClick={onOrderClick}
-              theme={theme}
-              placement="bottom"
-              closedStatus={isClosed ? isOpenStatus : undefined}
-            />
           </>
         )}
       </div>

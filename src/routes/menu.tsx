@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTheme } from '#/lib/useTheme';
 import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
 import { MenuAndCart } from '#/components/MenuAndCart';
+import { headingFontFamily } from '#/components/storefront/theme-utils';
 import { storefrontByHostQuery } from './__root';
 
 /**
@@ -27,12 +28,12 @@ function MenuPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="mb-8">
-        <h1 className="mb-1 font-serif text-3xl font-bold text-[var(--color-primary)]">{restaurant.name}</h1>
+        <h1 className="mb-1 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: headingFontFamily(storefront.theme) }}>{restaurant.name}</h1>
         <p className="text-[var(--color-muted)]">
           {restaurant.address}, {restaurant.city}
         </p>
       </div>
-      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} />
+      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} theme={storefront.theme} />
     </div>
   );
 }

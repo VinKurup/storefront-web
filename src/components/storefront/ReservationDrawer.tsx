@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
-import type { Restaurant } from '#/lib/api'
+import type { Restaurant, StorefrontTheme } from '#/lib/api'
 import { ReservationFlow } from './ReservationFlow'
+import { headingFontFamily } from './theme-utils'
 
 interface ReservationDrawerProps {
   open: boolean
   onClose: () => void
   restaurant: Restaurant
+  theme?: StorefrontTheme
 }
 
 /**
@@ -14,7 +16,8 @@ interface ReservationDrawerProps {
  * two drawers feel like the same surface to customers. ReservationFlow is
  * mounted only while open so each open starts at a fresh `pick` step.
  */
-export function ReservationDrawer({ open, onClose, restaurant }: ReservationDrawerProps) {
+export function ReservationDrawer({ open, onClose, restaurant, theme }: ReservationDrawerProps) {
+  const headingFont = headingFontFamily(theme);
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
@@ -47,13 +50,13 @@ export function ReservationDrawer({ open, onClose, restaurant }: ReservationDraw
       <aside
         role="dialog"
         aria-label="Reserve a table"
-        className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-[var(--color-surface)] shadow-xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`absolute left-0 top-0 flex h-full w-full max-w-md flex-col bg-[var(--color-surface)] shadow-xl transition-transform duration-300 ease-out ${
+          open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <header className="flex items-center justify-between border-b border-[var(--color-border)] bg-white px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate font-serif text-lg font-bold text-[var(--color-primary)]">
+            <h2 className="truncate text-lg font-bold text-[var(--color-primary)]" style={{ fontFamily: headingFont }}>
               Reserve a Table
             </h2>
             <p className="truncate text-xs text-[var(--color-muted)]">{restaurant.name}</p>
@@ -67,7 +70,7 @@ export function ReservationDrawer({ open, onClose, restaurant }: ReservationDraw
           </button>
         </header>
         <div className="flex-1 overflow-y-auto p-5">
-          {open && <ReservationFlow slug={restaurant.slug} restaurantName={restaurant.name} onClose={onClose} />}
+          {open && <ReservationFlow slug={restaurant.slug} restaurantName={restaurant.name} onClose={onClose} theme={theme} />}
         </div>
       </aside>
     </div>

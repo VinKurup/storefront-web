@@ -9,11 +9,20 @@ import { StorefrontFooter } from '#/components/storefront/StorefrontFooter';
 import { OrderDrawer } from '#/components/storefront/OrderDrawer';
 import { ReservationDrawer } from '#/components/storefront/ReservationDrawer';
 import { MenuAndCart } from '#/components/MenuAndCart';
+import { headingFontFamily } from '#/components/storefront/theme-utils';
+import { isPrimaryHost } from '#/lib/host';
 import { storefrontByHostQuery } from './__root';
 
 export const Route = createFileRoute('/')({
   component: StorefrontHome,
   loader: async ({ context }) => {
+    // The primary auth host has no storefront — the only legitimate page
+    // there is /sign-in. Anyone hitting / on the primary either typed the
+    // URL directly or arrived here from Clerk's default app-home redirect.
+    // Bounce to /sign-in, which handles signed-in and signed-out states.
+    if (isPrimaryHost()) {
+      throw redirect({ to: '/sign-in' });
+    }
     const data = await context.queryClient.ensureQueryData(
       storefrontByHostQuery(window.location.host),
     );
@@ -86,16 +95,26 @@ function StorefrontHome() {
           restaurant={restaurant}
           categories={menu}
           isOpenStatus={isOpenStatus}
+          theme={storefront.theme}
         />
         <ReservationDrawer
           open={reservationDrawerOpen}
           onClose={() => setReservationDrawerOpen(false)}
           restaurant={restaurant}
+          theme={storefront.theme}
         />
+        {menu?.length > 0 && !isClosed && (
+          <button
+            onClick={handleOrderClick}
+            className="fixed bottom-6 right-6 z-40 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white shadow-lg hover:opacity-90"
+          >
+            Order online
+          </button>
+        )}
         {restaurant.acceptsReservations && (
           <button
             onClick={handleReserveClick}
-            className="fixed bottom-6 right-6 z-40 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white shadow-lg hover:opacity-90"
+            className="fixed bottom-6 left-6 z-40 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white shadow-lg hover:opacity-90"
           >
             Reserve a table
           </button>
@@ -109,7 +128,7 @@ function StorefrontHome() {
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="mb-8 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mb-1 font-serif text-3xl font-bold text-[var(--color-primary)]">{restaurant.name}</h1>
+          <h1 className="mb-1 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: headingFontFamily(storefront.theme) }}>{restaurant.name}</h1>
           <p className="text-[var(--color-muted)]">
             {restaurant.address}, {restaurant.city}
           </p>
@@ -123,7 +142,7 @@ function StorefrontHome() {
           </button>
         )}
       </div>
-      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} />
+      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} theme={storefront.theme} />
       <ReservationDrawer
         open={reservationDrawerOpen}
         onClose={() => setReservationDrawerOpen(false)}

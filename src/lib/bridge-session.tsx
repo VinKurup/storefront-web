@@ -38,32 +38,47 @@ export function BridgeSessionProvider({ children }: { children: React.ReactNode 
       const match = /(?:^|&)token=([a-f0-9]+)/i.exec(hash.startsWith('#') ? hash.slice(1) : hash);
       if (match) {
         const token = match[1];
-        // Strip the fragment immediately so a reload doesn't try to redeem twice.
-        history.replaceState(null, '', window.location.pathname + window.location.search);
         try {
           const result = await redeemBridgeHandoff(token);
-          if (!cancelled) {
-            setSession({
-              shopperId: result.shopperId,
-              organizationId: result.organizationId,
-              csrfToken: result.csrfToken,
-            });
-            setLoading(false);
-            return;
+          // Strip the fragment now that we've successfully consumed it.
+          // Stripping BEFORE redeem (the obvious shape) breaks StrictMode:
+          // the remount sees an empty hash and falls through to
+          // fetchBridgeSession before the first redeem's setSession has
+          // had a chance to fire. Strip-after-redeem + redeem dedupe in
+          // api.ts means both StrictMode mounts see the token and resolve
+          // to the same session.
+          if (window.location.hash.includes(`token=${token}`)) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
           }
+          // No cancelled-guard: in StrictMode, this fires on both the dead
+          // and live instances. The dead one's setter is a no-op; the live
+          // one actually updates state.
+          setSession({
+            shopperId: result.shopperId,
+            organizationId: result.organizationId,
+            csrfToken: result.csrfToken,
+          });
+          setLoading(false);
+          return;
         } catch (err) {
           console.warn('Bridge handoff redeem failed:', err);
         }
       }
 
       // Step 2: no token — check if there's already a session cookie.
+      // fetchBridgeSession returns null for anonymous visitors (no cookie /
+      // expired) and only throws on transport failure or origin mismatch.
       try {
         const existing = await fetchBridgeSession();
-        if (!cancelled) {
-          setSession(existing);
+        if (!cancelled && existing) {
+          setSession({
+            shopperId: existing.shopperId,
+            organizationId: existing.organizationId,
+            csrfToken: existing.csrfToken,
+          });
         }
-      } catch {
-        // Not signed in — no session.
+      } catch (err) {
+        console.warn('Bridge session fetch failed:', err);
       } finally {
         if (!cancelled) setLoading(false);
       }

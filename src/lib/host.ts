@@ -11,8 +11,22 @@
 
 const DEFAULT_PRIMARY_HOST = 'customer.runyourtable.com';
 
+let warnedMissingDevHost = false;
+
 export function getPrimaryHost(): string {
-  return (import.meta.env.VITE_PRIMARY_HOST as string | undefined) ?? DEFAULT_PRIMARY_HOST;
+  const configured = import.meta.env.VITE_PRIMARY_HOST as string | undefined;
+  if (!configured && import.meta.env.DEV && !warnedMissingDevHost) {
+    warnedMissingDevHost = true;
+    // Falling back to the prod host in dev silently routes sign-in to
+    // customer.runyourtable.com, which fails CORS/scheme checks from a
+    // *.localhost tenant. Loud warning so this never goes unnoticed.
+    console.warn(
+      '[host] VITE_PRIMARY_HOST is not set — falling back to prod host (' +
+        DEFAULT_PRIMARY_HOST +
+        '). Set VITE_PRIMARY_HOST=customer.localhost:5174 in storefront-web/.env.',
+    );
+  }
+  return configured ?? DEFAULT_PRIMARY_HOST;
 }
 
 export function getCurrentHost(): string {

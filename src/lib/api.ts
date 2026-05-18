@@ -61,6 +61,7 @@ export interface Restaurant {
     brandProfile?: Record<string, unknown>;
     assets?: Record<string, unknown>;
     storefront?: Storefront;
+    loyaltyProgram?: { isActive: boolean } | null;
   };
 }
 
@@ -308,8 +309,8 @@ export interface CheckoutRequest {
   type?: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
   paymentMethod: PaymentMethod;
   customerName: string;
-  customerPhone: string;
-  customerEmail?: string;
+  customerEmail: string;
+  customerPhone?: string;
   items: Array<{
     menuItemId?: string;
     name: string;
@@ -383,8 +384,28 @@ export async function mintBridgeHandoff(
  * Redeem a handoff token at the tenant origin. Server validates that the
  * request Origin matches the token's bound tenant, then issues the bridge
  * session cookie and returns the CSRF token (held in memory by the page).
+ *
+ * Deduped by token so React StrictMode's double-effect doesn't fire two
+ * requests for the same token (the second would 401 — single-use server-
+ * side). Both callers await the same promise and get the same result.
  */
+const inflightRedeems = new Map<string, Promise<BridgeSessionResponse>>();
 export async function redeemBridgeHandoff(token: string): Promise<BridgeSessionResponse> {
+  let p = inflightRedeems.get(token);
+  if (!p) {
+    p = doRedeem(token);
+    inflightRedeems.set(token, p);
+    // Keep the promise around briefly after it resolves so a late second
+    // StrictMode-triggered call still gets the cached result. After 30s,
+    // drop it so the map doesn't grow forever.
+    void p.finally(() => {
+      setTimeout(() => inflightRedeems.delete(token), 30_000);
+    });
+  }
+  return p;
+}
+
+async function doRedeem(token: string): Promise<BridgeSessionResponse> {
   const res = await apiFetch(`${API_URL}/v1/shopper/bridge/handoff/redeem`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -398,21 +419,46 @@ export async function redeemBridgeHandoff(token: string): Promise<BridgeSessionR
   return data;
 }
 
-/** Fetch the current bridge session for the cookie on the request, or throw. */
-export async function fetchBridgeSession(): Promise<BridgeSessionResponse> {
+/**
+ * Fetch the current bridge session for the cookie on the request. Returns
+ * null when the visitor isn't signed in (normal anonymous state, not an
+ * error). Throws only on transport failure or the rare 401 case (origin
+ * mismatch — a real security signal).
+ */
+export async function fetchBridgeSession(): Promise<BridgeSessionResponse | null> {
   const res = await apiFetch(`${API_URL}/v1/shopper/bridge/session`);
   if (!res.ok) {
-    throw new Error('No active bridge session');
+    throw new Error('Bridge session fetch failed');
   }
-  const data = (await res.json()) as BridgeSessionResponse;
-  setBridgeCsrfToken(data.csrfToken);
-  return data;
+  const data = (await res.json()) as { session: BridgeSessionResponse | null };
+  if (!data.session) return null;
+  setBridgeCsrfToken(data.session.csrfToken);
+  return data.session;
 }
 
 /** Revoke the bridge session for this tenant (does not affect Clerk session on primary). */
 export async function logoutBridgeSession(): Promise<void> {
   await apiFetch(`${API_URL}/v1/shopper/bridge/session/logout`, { method: 'POST' });
   setBridgeCsrfToken(null);
+}
+
+export interface ShopperLoyaltyRow {
+  customerId: string;
+  organizationId: string;
+  loyaltyPoints: number;
+  totalOrders: number;
+  totalSpentInCents: number;
+}
+
+/**
+ * Fetch the signed-in shopper's loyalty balances across every restaurant they
+ * have a Customer record at. Storefront filters to the current org client-side.
+ * Returns null on auth/transport failure (caller treats absence as "unknown").
+ */
+export async function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty`);
+  if (!res.ok) return null;
+  return (await res.json()) as ShopperLoyaltyRow[];
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────

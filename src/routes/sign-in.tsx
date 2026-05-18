@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { SignIn, useAuth } from '@clerk/react';
+import { SignIn, useAuth, useClerk } from '@clerk/react';
 import { mintBridgeHandoff } from '#/lib/api';
 import { getPrimaryHost, isPrimaryHost } from '#/lib/host';
 
@@ -13,6 +13,12 @@ interface SearchParams {
  * (e.g. customer.runyourtable.com). On tenant hosts, a click on "Sign in"
  * redirects here, the shopper authenticates with Clerk, and we mint a
  * handoff token + redirect back to `return_to` with `#token=...` in the URL.
+ *
+ * If the shopper is *already* signed in when they hit this route, we skip
+ * the Clerk form entirely and run the handoff immediately. Otherwise Clerk's
+ * <SignIn> component would detect the existing session and auto-redirect to
+ * its configured application home (the primary root), bypassing our handoff
+ * and stranding the shopper on the auth domain.
  */
 export const Route = createFileRoute('/sign-in')({
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
@@ -23,6 +29,7 @@ export const Route = createFileRoute('/sign-in')({
 
 function SignInPage() {
   const { return_to } = Route.useSearch();
+  const { isLoaded, isSignedIn } = useAuth();
 
   // Defensive: if someone hits /sign-in on a tenant host (shouldn't happen
   // via normal navigation), bounce to the primary so Clerk loads correctly.
@@ -33,6 +40,21 @@ function SignInPage() {
     }`;
     window.location.replace(target);
     return null;
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-md items-center justify-center p-6 text-sm text-[var(--color-muted)]">
+        Loading…
+      </div>
+    );
+  }
+
+  // Already signed in: hand off back to the tenant immediately. Don't render
+  // the Clerk <SignIn> component — it would see the live session and auto-
+  // redirect to its application home, bypassing our handoff.
+  if (isSignedIn) {
+    return <AlreadySignedIn returnTo={return_to} />;
   }
 
   return (
@@ -49,8 +71,7 @@ function SignInPage() {
 
 /**
  * Watches Clerk auth state. Once signed in, mints a handoff token and
- * redirects to `return_to` with the token in the URL fragment. If no
- * return_to is provided, stays on the primary (user can navigate manually).
+ * redirects to `return_to` with the token in the URL fragment.
  */
 function HandoffOnSignIn({ returnTo }: { returnTo: string | undefined }) {
   const { isSignedIn, getToken } = useAuth();
@@ -83,4 +104,60 @@ function HandoffOnSignIn({ returnTo }: { returnTo: string | undefined }) {
   }, [isSignedIn, returnTo, getToken]);
 
   return null;
+}
+
+/**
+ * Shown when the shopper is already signed in. If we have a return_to, fire
+ * the handoff and redirect. If not (someone hit /sign-in directly with no
+ * tenant context), show a minimal sign-out option — the only reason to be
+ * here without a return_to is to manage the Clerk session itself.
+ */
+function AlreadySignedIn({ returnTo }: { returnTo: string | undefined }) {
+  const { getToken } = useAuth();
+  const { signOut } = useClerk();
+
+  useEffect(() => {
+    if (!returnTo) return;
+
+    let cancelled = false;
+    async function handoff() {
+      try {
+        const tenantOrigin = new URL(returnTo!).origin;
+        const clerkToken = await getToken();
+        if (!clerkToken) return;
+        const { token } = await mintBridgeHandoff(clerkToken, tenantOrigin);
+        if (cancelled) return;
+        const target = new URL(returnTo!);
+        target.hash = `token=${token}`;
+        window.location.replace(target.toString());
+      } catch (err) {
+        console.error('Bridge handoff failed:', err);
+      }
+    }
+
+    void handoff();
+    return () => {
+      cancelled = true;
+    };
+  }, [returnTo, getToken]);
+
+  if (returnTo) {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-md items-center justify-center p-6 text-sm text-[var(--color-muted)]">
+        Signing you in…
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+      <p className="text-sm text-[var(--color-muted)]">You're signed in. Visit a restaurant's site to order.</p>
+      <button
+        onClick={() => void signOut()}
+        className="rounded border border-[var(--color-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface)]"
+      >
+        Sign out
+      </button>
+    </div>
+  );
 }

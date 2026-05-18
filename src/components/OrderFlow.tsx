@@ -6,6 +6,7 @@ import {
   formatPrice,
   cartKey,
   cartItemTotal,
+  fetchShopperLoyalty,
 } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
 import { buildPrimarySignInUrl } from '#/lib/host';
@@ -17,10 +18,12 @@ import type {
   Restaurant,
   MenuCategory,
   PaymentMethod,
+  StorefrontTheme,
 } from '#/lib/api';
 import { checkoutSchema, type CheckoutFormValues } from '#/lib/checkout-schema';
 import { isCategoryAvailableNow } from '#/lib/menu-availability';
 import { formatReopens } from './storefront/formatReopens';
+import { headingFontFamily } from './storefront/theme-utils';
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
@@ -35,14 +38,17 @@ interface OrderFlowProps {
   compact?: boolean;
   /** When supplied and closed, the submit button is disabled and a banner explains why. */
   isOpenStatus?: IsOpenResult;
+  /** Storefront theme — applied to headings so the order modal stays visually aligned with the storefront. */
+  theme?: StorefrontTheme;
 }
 
 type CheckoutStep =
   | { kind: 'form' }
-  | { kind: 'paying'; clientSecret: string; orderId: string }
-  | { kind: 'done'; paymentMethod: PaymentMethod };
+  | { kind: 'paying'; clientSecret: string; orderId: string; pointsToEarn: number }
+  | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number };
 
-export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus }: OrderFlowProps) {
+export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme }: OrderFlowProps) {
+  const themeHeadingFont = headingFontFamily(theme);
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
   const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt) : null;
   const { session, signOut } = useBridgeSession();
@@ -127,6 +133,29 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     return () => clearInterval(interval);
   }, []);
 
+  const loyaltyActive = restaurant.organization?.loyaltyProgram?.isActive ?? false;
+  const pointsToEarn = loyaltyActive ? Math.floor(subtotalCents / 100) : 0;
+
+  // Loyalty balance for the signed-in shopper at this restaurant's org. Null
+  // = unknown (not signed in, fetch failed, or program off). Skip the fetch
+  // entirely when the program isn't active — nothing to display.
+  const [loyaltyBalance, setLoyaltyBalance] = useState<number | null>(null);
+  useEffect(() => {
+    if (!session || !loyaltyActive) {
+      setLoyaltyBalance(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchShopperLoyalty().then((rows) => {
+      if (cancelled || !rows) return;
+      const here = rows.find((r) => r.organizationId === session.organizationId);
+      setLoyaltyBalance(here?.loyaltyPoints ?? 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, loyaltyActive]);
+
   const visibleCategories = categories
     .filter((c) => isCategoryAvailableNow(c, restaurant.timezone, now))
     .filter((c) => c.isOrderable);
@@ -145,8 +174,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         type: 'PICKUP',
         paymentMethod: values.paymentMethod,
         customerName: values.customerName,
-        customerPhone: values.customerPhone,
-        customerEmail: values.customerEmail || undefined,
+        customerEmail: values.customerEmail,
+        customerPhone: values.customerPhone || undefined,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           name: c.name,
@@ -165,10 +194,15 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       });
 
       if (result.paymentMethod === 'IN_STORE') {
-        setStep({ kind: 'done', paymentMethod: 'IN_STORE' });
+        setStep({ kind: 'done', paymentMethod: 'IN_STORE', pointsToEarn });
         setCart([]);
       } else {
-        setStep({ kind: 'paying', clientSecret: result.clientSecret, orderId: result.orderId });
+        setStep({
+          kind: 'paying',
+          clientSecret: result.clientSecret,
+          orderId: result.orderId,
+          pointsToEarn,
+        });
       }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
@@ -178,17 +212,27 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   });
 
   if (step.kind === 'done') {
-    const phone = form.getValues('customerPhone');
+    const email = form.getValues('customerEmail');
     return (
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
         <div className="mb-6 text-5xl">✓</div>
-        <h1 className="mb-3 font-serif text-3xl font-bold text-[var(--color-primary)]">Order placed</h1>
-        <p className="mb-8 text-[var(--color-muted)]">
+        <h1 className="mb-3 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Order placed</h1>
+        <p className="mb-4 text-[var(--color-muted)]">
           {step.paymentMethod === 'ONLINE'
-            ? "We've received your payment. We'll text "
-            : "Pay when you pick up. We'll text "}
-          <strong className="text-[var(--color-primary)]">{phone}</strong> when your order is ready.
+            ? "We've received your payment. We'll email "
+            : "Pay when you pick up. We'll email "}
+          <strong className="text-[var(--color-primary)]">{email}</strong> when your order is ready.
         </p>
+        {isSignedIn && step.pointsToEarn > 0 && (
+          <p className="mb-8 text-[var(--color-muted)]">
+            You'll earn{' '}
+            <strong className="text-[var(--color-primary)]">
+              {step.pointsToEarn} point{step.pointsToEarn === 1 ? '' : 's'}
+            </strong>{' '}
+            when your order is ready.
+          </p>
+        )}
+        {!(isSignedIn && step.pointsToEarn > 0) && <div className="mb-8" />}
         <button
           onClick={() => {
             setStep({ kind: 'form' });
@@ -271,7 +315,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           ) : (
             filteredCategories.map((cat) => (
               <div key={cat.id} className="mb-8">
-                <h2 className="mb-1 font-serif text-xl font-bold text-[var(--color-primary)]">{cat.name}</h2>
+                <h2 className="mb-1 text-xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>{cat.name}</h2>
                 {cat.description && <p className="mb-4 text-sm text-[var(--color-muted)]">{cat.description}</p>}
                 <div className="space-y-3">
                   {cat.items.map(({ item }) => {
@@ -342,14 +386,21 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         <div className={cartColClass}>
           <div className={cartInnerClass}>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-serif text-lg font-bold text-[var(--color-primary)]">Your Order</h2>
+              <h2 className="text-lg font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Your Order</h2>
               {isSignedIn ? (
-                <button
-                  onClick={() => void signOut()}
-                  className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
-                >
-                  Sign out
-                </button>
+                <div className="flex items-center gap-3">
+                  {loyaltyActive && loyaltyBalance !== null && (
+                    <span className="text-xs font-semibold text-[var(--color-muted)]">
+                      Balance: <span className="text-[var(--color-primary)]">{loyaltyBalance} pts</span>
+                    </span>
+                  )}
+                  <button
+                    onClick={() => void signOut()}
+                    className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
+                  >
+                    Sign out
+                  </button>
+                </div>
               ) : (
                 <a
                   href={buildPrimarySignInUrl()}
@@ -363,16 +414,23 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
               Pickup at <strong className="text-[var(--color-primary)]">{restaurant.name}</strong>
               {restaurant.address && <> — {restaurant.address}</>}
             </p>
-            {!isSignedIn && (
+            {!isSignedIn && pointsToEarn > 0 && (
               <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
-                Sign in to save your details and earn loyalty points on every order.
+                <a href={buildPrimarySignInUrl()} className="font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline">
+                  Sign in
+                </a>{' '}
+                to earn{' '}
+                <strong className="text-[var(--color-primary)]">
+                  {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
+                </strong>{' '}
+                on this order.
               </p>
             )}
-            {isSignedIn && subtotalCents > 0 && (
+            {isSignedIn && pointsToEarn > 0 && (
               <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
                 You'll earn{' '}
                 <strong className="text-[var(--color-primary)]">
-                  {Math.floor(subtotalCents / 100)} point{Math.floor(subtotalCents / 100) === 1 ? '' : 's'}
+                  {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
                 </strong>{' '}
                 on this order.
               </p>
@@ -437,7 +495,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                       clientSecret={step.clientSecret}
                       totalInCents={totalCents}
                       onSuccess={() => {
-                        setStep({ kind: 'done', paymentMethod: 'ONLINE' });
+                        setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn });
                         setCart([]);
                       }}
                       onBack={() => setStep({ kind: 'form' })}
@@ -471,6 +529,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             setModifierItem(null);
           }}
           onClose={() => setModifierItem(null)}
+          theme={theme}
         />
       )}
     </>
@@ -522,24 +581,24 @@ function CheckoutForm({
 
       <div>
         <input
-          type="tel"
-          placeholder="Phone number"
-          autoComplete="tel"
-          {...register('customerPhone')}
-          className={inputClass}
-        />
-        {errors.customerPhone && <p className={errorClass}>{errors.customerPhone.message}</p>}
-      </div>
-
-      <div>
-        <input
           type="email"
-          placeholder="Email (optional)"
+          placeholder="Email"
           autoComplete="email"
           {...register('customerEmail')}
           className={inputClass}
         />
         {errors.customerEmail && <p className={errorClass}>{errors.customerEmail.message}</p>}
+      </div>
+
+      <div>
+        <input
+          type="tel"
+          placeholder="Phone number (optional)"
+          autoComplete="tel"
+          {...register('customerPhone')}
+          className={inputClass}
+        />
+        {errors.customerPhone && <p className={errorClass}>{errors.customerPhone.message}</p>}
       </div>
 
       {acceptedMethods.length > 1 && (

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import type { IsOpenResult, MenuCategory, Restaurant } from '#/lib/api'
+import type { IsOpenResult, MenuCategory, Restaurant, StorefrontTheme } from '#/lib/api'
 import { OrderFlow } from '../OrderFlow'
+import { headingFontFamily } from './theme-utils'
 
 interface OrderDrawerProps {
   open: boolean
@@ -8,9 +9,11 @@ interface OrderDrawerProps {
   restaurant: Restaurant
   categories: MenuCategory[]
   isOpenStatus?: IsOpenResult
+  theme?: StorefrontTheme
 }
 
-export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatus }: OrderDrawerProps) {
+export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatus, theme }: OrderDrawerProps) {
+  const headingFont = headingFontFamily(theme);
   // Lock body scroll while drawer is open so background doesn't scroll under it.
   useEffect(() => {
     if (!open) return
@@ -51,7 +54,7 @@ export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatu
       >
         <header className="flex items-center justify-between border-b border-[var(--color-border)] bg-white px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate font-serif text-lg font-bold text-[var(--color-primary)]">
+            <h2 className="truncate text-lg font-bold text-[var(--color-primary)]" style={{ fontFamily: headingFont }}>
               Order from {restaurant.name}
             </h2>
             {restaurant.address && (
@@ -69,7 +72,7 @@ export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatu
           </button>
         </header>
         <div className="flex-1 overflow-y-auto px-5">
-          {open && <OrderFlow restaurant={restaurant} categories={categories} compact isOpenStatus={isOpenStatus} />}
+          {open && <OrderFlow restaurant={restaurant} categories={categories} compact isOpenStatus={isOpenStatus} theme={theme} />}
         </div>
       </aside>
     </div>

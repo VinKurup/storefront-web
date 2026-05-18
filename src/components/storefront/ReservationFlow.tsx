@@ -7,7 +7,9 @@ import {
   bookReservation,
   type AvailabilitySlot,
   type Reservation,
+  type StorefrontTheme,
 } from '#/lib/api';
+import { headingFontFamily } from './theme-utils';
 
 type Step = 'pick' | 'contact' | 'confirmed';
 
@@ -20,6 +22,7 @@ interface ReservationFlowProps {
    * /book route).
    */
   onClose?: () => void;
+  theme?: StorefrontTheme;
 }
 
 /**
@@ -28,7 +31,8 @@ interface ReservationFlowProps {
  * on the storefront home). Owns its own state — opening/closing the drawer
  * remounts this component, so each opening starts fresh at the pick step.
  */
-export function ReservationFlow({ slug, restaurantName, onClose }: ReservationFlowProps) {
+export function ReservationFlow({ slug, restaurantName, onClose, theme }: ReservationFlowProps) {
+  const themeHeadingFont = headingFontFamily(theme);
   const [step, setStep] = useState<Step>('pick');
   const [partySize, setPartySize] = useState(2);
   const [date, setDate] = useState(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
@@ -306,7 +310,7 @@ function ConfirmedStep({
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl">
         ✓
       </div>
-      <h2 className="font-serif text-2xl font-semibold text-[var(--color-primary)]">You're booked!</h2>
+      <h2 className="text-2xl font-semibold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>You're booked!</h2>
       <p className="text-sm text-[var(--color-muted)]">
         We've reserved a table at {restaurantName} for {reservation.partySize}{' '}
         {reservation.partySize === 1 ? 'guest' : 'guests'} on{' '}

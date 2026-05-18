@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { formatPrice } from '#/lib/api'
-import type { MenuItem, SelectedModifier, ModifierGroup } from '#/lib/api'
+import type { MenuItem, SelectedModifier, ModifierGroup, StorefrontTheme } from '#/lib/api'
+import { headingFontFamily } from './storefront/theme-utils'
 
 interface ModifierModalProps {
   item: MenuItem
   onAdd: (modifiers: SelectedModifier[]) => void
   onClose: () => void
+  theme?: StorefrontTheme
 }
 
-export function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
+export function ModifierModal({ item, onAdd, onClose, theme }: ModifierModalProps) {
+  const themeHeadingFont = headingFontFamily(theme)
   // Initialize selections: pre-select defaults
   const [selections, setSelections] = useState<Record<string, Set<string>>>(() => {
     const initial: Record<string, Set<string>> = {}
@@ -108,7 +111,7 @@ export function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
         {/* Header */}
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="font-serif text-xl font-bold text-[var(--color-primary)]">{item.name}</h2>
+            <h2 className="text-xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>{item.name}</h2>
             {item.description && (
               <p className="mt-1 text-sm text-[var(--color-muted)]">{item.description}</p>
             )}

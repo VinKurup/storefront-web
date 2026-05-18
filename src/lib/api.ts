@@ -1,5 +1,35 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+/**
+ * CSRF token for the bridge session, set by BridgeSessionProvider after
+ * redeem (or after fetchBridgeSession rehydrates an existing cookie). Read
+ * by `apiFetch` to populate the `X-CSRF-Token` header on unsafe methods.
+ *
+ * Held module-level (not in React state) so non-React code paths can read
+ * it without prop-drilling. The token's secret value never leaves memory —
+ * it is paired against the httpOnly session cookie server-side.
+ */
+let csrfToken: string | null = null;
+export function setBridgeCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Wraps `fetch` with the bridge-session conventions: always sends cookies
+ * (`credentials: 'include'`) and attaches `X-CSRF-Token` on unsafe methods
+ * if a token is set.
+ */
+export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init.headers);
+  if (UNSAFE_METHODS.has(method) && csrfToken) {
+    headers.set('X-CSRF-Token', csrfToken);
+  }
+  return fetch(input, { ...init, headers, credentials: 'include' });
+}
+
 // ─── Types (mirror of courier-web/src/lib/api.ts; trimmed to storefront usage) ──
 
 export type DeliveryOffsetMode = 'PASSTHROUGH' | 'ABSORB_ALL' | 'FIXED_OFFSET' | 'FREE_OVER_THRESHOLD';
@@ -302,12 +332,13 @@ export type CheckoutResponse =
   | { orderId: string; paymentMethod: 'IN_STORE' }
   | { orderId: string; paymentMethod: 'ONLINE'; clientSecret: string; paymentIntentId: string };
 
-export async function checkout(req: CheckoutRequest, shopperToken?: string | null): Promise<CheckoutResponse> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (shopperToken) headers.Authorization = `Bearer ${shopperToken}`;
-  const res = await fetch(`${API_URL}/v1/payments/checkout`, {
+export async function checkout(req: CheckoutRequest): Promise<CheckoutResponse> {
+  // Bridge session cookie (if signed in) is attached automatically by apiFetch
+  // via credentials: 'include'. Guest checkout works the same way — no cookie,
+  // server treats as unauthenticated. The Bearer-token path is retired.
+  const res = await apiFetch(`${API_URL}/v1/payments/checkout`, {
     method: 'POST',
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),
   });
   if (!res.ok) {
@@ -315,6 +346,73 @@ export async function checkout(req: CheckoutRequest, shopperToken?: string | nul
     throw new Error(body?.message ?? 'Failed to start checkout');
   }
   return res.json();
+}
+
+// ─── Shopper bridge (handoff/redeem/session) ─────────────────────────────────
+
+export interface BridgeSessionResponse {
+  csrfToken: string;
+  shopperId: string;
+  organizationId: string;
+}
+
+/**
+ * POST to the primary auth domain to mint a single-use handoff token. The
+ * Clerk shopper bearer token authenticates the caller; the returned token
+ * has a 60s TTL and is bound to the tenantOrigin baked in.
+ */
+export async function mintBridgeHandoff(
+  clerkToken: string,
+  tenantOrigin: string,
+): Promise<{ token: string }> {
+  const res = await fetch(`${API_URL}/v1/shopper/bridge/handoff/mint`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${clerkToken}`,
+    },
+    body: JSON.stringify({ tenantOrigin }),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to mint handoff token');
+  }
+  return res.json();
+}
+
+/**
+ * Redeem a handoff token at the tenant origin. Server validates that the
+ * request Origin matches the token's bound tenant, then issues the bridge
+ * session cookie and returns the CSRF token (held in memory by the page).
+ */
+export async function redeemBridgeHandoff(token: string): Promise<BridgeSessionResponse> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/bridge/handoff/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to redeem handoff token');
+  }
+  const data = (await res.json()) as BridgeSessionResponse;
+  setBridgeCsrfToken(data.csrfToken);
+  return data;
+}
+
+/** Fetch the current bridge session for the cookie on the request, or throw. */
+export async function fetchBridgeSession(): Promise<BridgeSessionResponse> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/bridge/session`);
+  if (!res.ok) {
+    throw new Error('No active bridge session');
+  }
+  const data = (await res.json()) as BridgeSessionResponse;
+  setBridgeCsrfToken(data.csrfToken);
+  return data;
+}
+
+/** Revoke the bridge session for this tenant (does not affect Clerk session on primary). */
+export async function logoutBridgeSession(): Promise<void> {
+  await apiFetch(`${API_URL}/v1/shopper/bridge/session/logout`, { method: 'POST' });
+  setBridgeCsrfToken(null);
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────

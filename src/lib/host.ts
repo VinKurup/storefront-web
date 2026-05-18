@@ -1,0 +1,34 @@
+/**
+ * Host detection for the shopper auth bridge.
+ *
+ * The primary host (e.g. `customer.runyourtable.com`) is where Clerk runs.
+ * All other hosts are tenant origins — they receive a bridge session via the
+ * handoff/redeem flow and never load Clerk themselves.
+ *
+ * In dev, set `VITE_PRIMARY_HOST=customer.localhost:5173` (or similar) to
+ * exercise the same flow locally. If unset, defaults to the production host.
+ */
+
+const DEFAULT_PRIMARY_HOST = 'customer.runyourtable.com';
+
+export function getPrimaryHost(): string {
+  return (import.meta.env.VITE_PRIMARY_HOST as string | undefined) ?? DEFAULT_PRIMARY_HOST;
+}
+
+export function getCurrentHost(): string {
+  return window.location.host;
+}
+
+export function isPrimaryHost(host: string = getCurrentHost()): boolean {
+  return host === getPrimaryHost();
+}
+
+export function getCurrentOrigin(): string {
+  return window.location.origin;
+}
+
+/** Build the primary sign-in URL with a return-to back to the current page. */
+export function buildPrimarySignInUrl(returnTo: string = window.location.href): string {
+  const scheme = window.location.protocol;
+  return `${scheme}//${getPrimaryHost()}/sign-in?return_to=${encodeURIComponent(returnTo)}`;
+}

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SignInButton, UserButton, useAuth, useUser } from '@clerk/react';
 import {
   checkout,
   formatPrice,
   cartKey,
   cartItemTotal,
 } from '#/lib/api';
+import { useBridgeSession } from '#/lib/bridge-session';
+import { buildPrimarySignInUrl } from '#/lib/host';
 import type {
   IsOpenResult,
   MenuItem,
@@ -44,8 +45,8 @@ type CheckoutStep =
 export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus }: OrderFlowProps) {
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
   const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt) : null;
-  const { isSignedIn, user } = useUser();
-  const { getToken } = useAuth();
+  const { session, signOut } = useBridgeSession();
+  const isSignedIn = !!session;
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -72,15 +73,10 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   const paymentMethod = form.watch('paymentMethod');
 
-  useEffect(() => {
-    if (!isSignedIn || !user) return;
-    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
-    if (fullName && !form.getValues('customerName')) form.setValue('customerName', fullName);
-    const phone = user.primaryPhoneNumber?.phoneNumber;
-    if (phone && !form.getValues('customerPhone')) form.setValue('customerPhone', phone);
-    const email = user.primaryEmailAddress?.emailAddress;
-    if (email && !form.getValues('customerEmail')) form.setValue('customerEmail', email);
-  }, [isSignedIn, user, form]);
+  // Profile pre-fill from Clerk used to live here. With the bridge architecture
+  // the tenant page can't read the user's Clerk profile directly — it would
+  // need a separate /v1/shopper/me round-trip. Leave the form blank for now;
+  // the backend still links the order to the signed-in shopper via the cookie.
 
   const handleAddItem = (item: MenuItem) => {
     if (item.modifierGroups.length > 0) {
@@ -144,33 +140,29 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     setSubmitError(null);
 
     try {
-      const shopperToken = isSignedIn ? await getToken() : null;
-      const result = await checkout(
-        {
-          restaurantId: restaurant.id,
-          type: 'PICKUP',
-          paymentMethod: values.paymentMethod,
-          customerName: values.customerName,
-          customerPhone: values.customerPhone,
-          customerEmail: values.customerEmail || undefined,
-          items: cart.map((c) => ({
-            menuItemId: c.menuItemId,
-            name: c.name,
-            quantity: c.qty,
-            unitPriceInCents: c.unitPriceInCents,
-            modifiers: c.modifiers.map((m) => ({
-              modifierId: m.modifierId,
-              name: m.name,
-              priceInCents: m.priceInCents,
-              quantity: m.quantity,
-            })),
+      const result = await checkout({
+        restaurantId: restaurant.id,
+        type: 'PICKUP',
+        paymentMethod: values.paymentMethod,
+        customerName: values.customerName,
+        customerPhone: values.customerPhone,
+        customerEmail: values.customerEmail || undefined,
+        items: cart.map((c) => ({
+          menuItemId: c.menuItemId,
+          name: c.name,
+          quantity: c.qty,
+          unitPriceInCents: c.unitPriceInCents,
+          modifiers: c.modifiers.map((m) => ({
+            modifierId: m.modifierId,
+            name: m.name,
+            priceInCents: m.priceInCents,
+            quantity: m.quantity,
           })),
-          subtotalInCents: subtotalCents,
-          taxInCents: taxCents,
-          totalInCents: totalCents,
-        },
-        shopperToken,
-      );
+        })),
+        subtotalInCents: subtotalCents,
+        taxInCents: taxCents,
+        totalInCents: totalCents,
+      });
 
       if (result.paymentMethod === 'IN_STORE') {
         setStep({ kind: 'done', paymentMethod: 'IN_STORE' });
@@ -352,13 +344,19 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-serif text-lg font-bold text-[var(--color-primary)]">Your Order</h2>
               {isSignedIn ? (
-                <UserButton />
+                <button
+                  onClick={() => void signOut()}
+                  className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
+                >
+                  Sign out
+                </button>
               ) : (
-                <SignInButton mode="modal">
-                  <button className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline">
-                    Sign in
-                  </button>
-                </SignInButton>
+                <a
+                  href={buildPrimarySignInUrl()}
+                  className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
+                >
+                  Sign in
+                </a>
               )}
             </div>
             <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">

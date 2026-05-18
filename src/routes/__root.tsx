@@ -3,6 +3,8 @@ import { ClerkProvider } from '@clerk/react';
 import { queryOptions } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { fetchStorefrontByHost } from '#/lib/api';
+import { BridgeSessionProvider } from '#/lib/bridge-session';
+import { isPrimaryHost } from '#/lib/host';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -25,21 +27,35 @@ export const storefrontByHostQuery = (host: string) =>
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(storefrontByHostQuery(window.location.host)),
+  loader: ({ context }) => {
+    // Primary host has no storefront — skip the lookup to avoid a 404 on
+    // /sign-in and similar non-tenant routes.
+    if (isPrimaryHost()) return null;
+    return context.queryClient.ensureQueryData(storefrontByHostQuery(window.location.host));
+  },
 });
 
 function RootLayout() {
-  if (!PUBLISHABLE_KEY) {
+  // Primary host: render Clerk (sign-in lives here). No bridge session.
+  if (isPrimaryHost()) {
+    if (!PUBLISHABLE_KEY) {
+      return (
+        <div className="mx-auto max-w-2xl p-10 text-center text-sm text-[var(--color-muted)]">
+          Missing <code>VITE_SHOPPER_CLERK_PUBLISHABLE_KEY</code>. Set it in your env.
+        </div>
+      );
+    }
     return (
-      <div className="mx-auto max-w-2xl p-10 text-center text-sm text-[var(--color-muted)]">
-        Missing <code>VITE_SHOPPER_CLERK_PUBLISHABLE_KEY</code>. Set it in your env to render the storefront.
-      </div>
+      <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+        <Outlet />
+      </ClerkProvider>
     );
   }
+
+  // Tenant host: bridge session, no Clerk on this origin.
   return (
-    <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+    <BridgeSessionProvider>
       <Outlet />
-    </ClerkProvider>
+    </BridgeSessionProvider>
   );
 }

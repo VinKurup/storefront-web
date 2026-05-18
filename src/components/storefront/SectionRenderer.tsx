@@ -22,11 +22,13 @@ interface SectionRendererProps {
   categories: MenuCategory[]
   /** Invoked when a menu section's "Order Online" CTA is tapped. */
   onOrderClick: () => void
+  /** Invoked when a reservation section's native CTA is tapped — opens the ReservationDrawer. */
+  onReserveClick?: () => void
   /** Current open/closed status — sections gate their order CTAs when closed. */
   isOpenStatus?: IsOpenResult
 }
 
-export function SectionRenderer({ sections, theme, restaurant, categories, onOrderClick, isOpenStatus }: SectionRendererProps) {
+export function SectionRenderer({ sections, theme, restaurant, categories, onOrderClick, onReserveClick, isOpenStatus }: SectionRendererProps) {
   return (
     <>
       {sections.map((section) => {
@@ -80,7 +82,7 @@ export function SectionRenderer({ sections, theme, restaurant, categories, onOrd
             case 'faq':
               return <FaqSection props={props} theme={theme} />
             case 'reservation':
-              return <ReservationSection props={props} theme={theme} restaurant={restaurant} />
+              return <ReservationSection props={props} theme={theme} restaurant={restaurant} onReserveClick={onReserveClick} />
             case 'split_hero':
               return <SplitHeroSection props={props} theme={theme} restaurant={restaurant} />
             case 'full_bleed_banner':

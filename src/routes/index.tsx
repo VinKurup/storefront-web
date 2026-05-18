@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute, redirect, Link } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTheme } from '#/lib/useTheme';
 import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
@@ -7,6 +7,7 @@ import { SectionRenderer } from '#/components/storefront/SectionRenderer';
 import { StorefrontHeader } from '#/components/storefront/StorefrontHeader';
 import { StorefrontFooter } from '#/components/storefront/StorefrontFooter';
 import { OrderDrawer } from '#/components/storefront/OrderDrawer';
+import { ReservationDrawer } from '#/components/storefront/ReservationDrawer';
 import { MenuAndCart } from '#/components/MenuAndCart';
 import { storefrontByHostQuery } from './__root';
 
@@ -43,12 +44,14 @@ function StorefrontHome() {
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [reservationDrawerOpen, setReservationDrawerOpen] = useState(false);
   // Defense in depth: even if a stale child invokes onOrderClick, drop the
   // call when the restaurant isn't currently accepting orders.
   const handleOrderClick = () => {
     if (isClosed) return;
     setDrawerOpen(true);
   };
+  const handleReserveClick = () => setReservationDrawerOpen(true);
 
   const sections = storefront.sections;
 
@@ -71,6 +74,7 @@ function StorefrontHome() {
           restaurant={restaurant}
           categories={menu}
           onOrderClick={handleOrderClick}
+          onReserveClick={handleReserveClick}
           isOpenStatus={isOpenStatus}
         />
         {storefront.footer && (
@@ -83,13 +87,18 @@ function StorefrontHome() {
           categories={menu}
           isOpenStatus={isOpenStatus}
         />
+        <ReservationDrawer
+          open={reservationDrawerOpen}
+          onClose={() => setReservationDrawerOpen(false)}
+          restaurant={restaurant}
+        />
         {restaurant.acceptsReservations && (
-          <Link
-            to="/book"
+          <button
+            onClick={handleReserveClick}
             className="fixed bottom-6 right-6 z-40 rounded-full bg-[var(--color-primary)] px-5 py-3 text-sm font-medium text-white shadow-lg hover:opacity-90"
           >
             Reserve a table
-          </Link>
+          </button>
         )}
       </div>
     );
@@ -106,15 +115,20 @@ function StorefrontHome() {
           </p>
         </div>
         {restaurant.acceptsReservations && (
-          <Link
-            to="/book"
+          <button
+            onClick={handleReserveClick}
             className="rounded-lg border border-[var(--color-primary)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
           >
             Reserve a table →
-          </Link>
+          </button>
         )}
       </div>
       <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} />
+      <ReservationDrawer
+        open={reservationDrawerOpen}
+        onClose={() => setReservationDrawerOpen(false)}
+        restaurant={restaurant}
+      />
     </div>
   );
 }

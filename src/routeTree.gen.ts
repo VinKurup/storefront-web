@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as IndexRouteImport } from './routes/index'
@@ -17,6 +18,11 @@ import { Route as IndexRouteImport } from './routes/index'
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviewRoute = PreviewRouteImport.update({
+  id: '/preview',
+  path: '/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MenuRoute = MenuRouteImport.update({
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
+  '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
+  '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
+  '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/book' | '/menu' | '/sign-in'
+  fullPaths: '/' | '/book' | '/menu' | '/preview' | '/sign-in'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/book' | '/menu' | '/sign-in'
-  id: '__root__' | '/' | '/book' | '/menu' | '/sign-in'
+  to: '/' | '/book' | '/menu' | '/preview' | '/sign-in'
+  id: '__root__' | '/' | '/book' | '/menu' | '/preview' | '/sign-in'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BookRoute: typeof BookRoute
   MenuRoute: typeof MenuRoute
+  PreviewRoute: typeof PreviewRoute
   SignInRoute: typeof SignInRoute
 }
 
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preview': {
+      id: '/preview'
+      path: '/preview'
+      fullPath: '/preview'
+      preLoaderRoute: typeof PreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/menu': {
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BookRoute: BookRoute,
   MenuRoute: MenuRoute,
+  PreviewRoute: PreviewRoute,
   SignInRoute: SignInRoute,
 }
 export const routeTree = rootRouteImport

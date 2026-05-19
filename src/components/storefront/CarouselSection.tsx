@@ -112,12 +112,16 @@ export function CarouselSection({ props, theme }: CarouselSectionProps) {
               </div>
             )
 
+            const isExternal = slide.ctaUrl
+              ? /^(https?:)?\/\//.test(slide.ctaUrl)
+              : false
             return slide.ctaUrl ? (
               <a
                 key={i}
                 href={slide.ctaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(isExternal
+                  ? { target: '_blank', rel: 'noopener noreferrer' }
+                  : {})}
                 className="block transition hover:opacity-95"
                 data-coupon-id={slide.couponId}
               >

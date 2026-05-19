@@ -226,6 +226,21 @@ export async function fetchStorefrontByHost(host: string): Promise<StorefrontRes
   return data;
 }
 
+/**
+ * Fetch the draft preview using a token minted by the operator dashboard.
+ * Token resolution returns the same shape as fetchStorefrontByHost, but with
+ * draft fields layered over published and the isLive gate bypassed.
+ */
+export async function fetchStorefrontPreview(token: string): Promise<StorefrontResponse> {
+  const res = await fetch(`${API_URL}/v1/storefronts/preview?token=${encodeURIComponent(token)}`);
+  if (!res.ok) throw new Error('Preview unavailable');
+  const data = await res.json();
+  if (data?.storefront) {
+    data.storefront.sections = normalizeSections(data.storefront.sections);
+  }
+  return data;
+}
+
 // sections is a Prisma JsonValue column — the agent (via MCP update_storefront)
 // can write any JSON shape, including a stringified array. Recover when we can,
 // drop to [] otherwise, so consumers never see a non-array.
@@ -327,11 +342,49 @@ export interface CheckoutRequest {
   taxInCents: number;
   totalInCents: number;
   notes?: string;
+  /** Server validates + recomputes the discount. Client value is ignored. */
+  couponCode?: string;
 }
 
 export type CheckoutResponse =
-  | { orderId: string; paymentMethod: 'IN_STORE' }
-  | { orderId: string; paymentMethod: 'ONLINE'; clientSecret: string; paymentIntentId: string };
+  | {
+      orderId: string;
+      paymentMethod: 'IN_STORE';
+      totalInCents: number;
+      discountInCents: number;
+    }
+  | {
+      orderId: string;
+      paymentMethod: 'ONLINE';
+      clientSecret: string;
+      paymentIntentId: string;
+      totalInCents: number;
+      discountInCents: number;
+    };
+
+export interface CouponQuoteResponse {
+  code: string;
+  discountInCents: number;
+  summary: string;
+}
+
+export async function validateCoupon(args: {
+  restaurantId: string;
+  code: string;
+  items: Array<{ menuItemId?: string; quantity: number; unitPriceInCents: number }>;
+  subtotalInCents: number;
+}): Promise<CouponQuoteResponse> {
+  const res = await fetch(`${API_URL}/v1/coupons/validate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? 'Promo code is invalid');
+  }
+  return res.json();
+}
 
 export async function checkout(req: CheckoutRequest): Promise<CheckoutResponse> {
   // Bridge session cookie (if signed in) is attached automatically by apiFetch

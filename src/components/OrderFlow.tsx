@@ -7,9 +7,12 @@ import {
   cartKey,
   cartItemTotal,
   fetchShopperLoyalty,
+  validateCoupon,
 } from '#/lib/api';
+import type { CouponQuoteResponse } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
 import { buildPrimarySignInUrl } from '#/lib/host';
+import { categoryAnchorId } from '#/lib/category-slug';
 import type {
   IsOpenResult,
   MenuItem,
@@ -40,6 +43,9 @@ interface OrderFlowProps {
   isOpenStatus?: IsOpenResult;
   /** Storefront theme — applied to headings so the order modal stays visually aligned with the storefront. */
   theme?: StorefrontTheme;
+  /** Promo code from `/menu?promo=CODE` — prefilled into the coupon input and
+   *  auto-applied once the cart has items. */
+  pendingPromoCode?: string;
 }
 
 type CheckoutStep =
@@ -47,7 +53,7 @@ type CheckoutStep =
   | { kind: 'paying'; clientSecret: string; orderId: string; pointsToEarn: number }
   | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number };
 
-export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme }: OrderFlowProps) {
+export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme, pendingPromoCode }: OrderFlowProps) {
   const themeHeadingFont = headingFontFamily(theme);
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
   const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt) : null;
@@ -125,7 +131,106 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   const subtotalCents = cart.reduce((sum, c) => sum + cartItemTotal(c), 0);
   const taxCents = Math.round(subtotalCents * TAX_RATE);
-  const totalCents = subtotalCents + taxCents;
+
+  // Coupon state. `promoInput` is the raw text in the input box. `appliedPromo`
+  // is the server-validated quote; only the latter affects totals. `promoError`
+  // is the last validation failure (cleared on edit). Auto-applies on first
+  // non-empty cart when `pendingPromoCode` was provided via `?promo=`.
+  const [promoInput, setPromoInput] = useState(pendingPromoCode ?? '');
+  const [appliedPromo, setAppliedPromo] = useState<CouponQuoteResponse | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [validatingPromo, setValidatingPromo] = useState(false);
+  const [autoAppliedFor, setAutoAppliedFor] = useState<string | null>(null);
+
+  const applyPromo = async (codeArg?: string) => {
+    const code = (codeArg ?? promoInput).trim().toUpperCase();
+    if (!code) {
+      setPromoError('Enter a promo code');
+      return;
+    }
+    if (cart.length === 0 || subtotalCents === 0) {
+      setPromoError('Add items to your cart first');
+      return;
+    }
+    setValidatingPromo(true);
+    setPromoError(null);
+    try {
+      const quote = await validateCoupon({
+        restaurantId: restaurant.id,
+        code,
+        items: cart.map((c) => ({
+          menuItemId: c.menuItemId,
+          quantity: c.qty,
+          unitPriceInCents: c.unitPriceInCents,
+        })),
+        subtotalInCents: subtotalCents,
+      });
+      setAppliedPromo(quote);
+      setPromoInput(quote.code);
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err instanceof Error ? err.message : 'Invalid promo code');
+    } finally {
+      setValidatingPromo(false);
+    }
+  };
+
+  const removePromo = () => {
+    setAppliedPromo(null);
+    setPromoError(null);
+    setPromoInput('');
+    setAutoAppliedFor(null);
+  };
+
+  // Auto-apply the URL-provided promo once the cart has items. Guarded by
+  // `autoAppliedFor` so we don't retry forever if it fails.
+  useEffect(() => {
+    if (!pendingPromoCode) return;
+    if (appliedPromo || validatingPromo) return;
+    if (cart.length === 0 || subtotalCents === 0) return;
+    if (autoAppliedFor === pendingPromoCode) return;
+    setAutoAppliedFor(pendingPromoCode);
+    void applyPromo(pendingPromoCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPromoCode, cart, subtotalCents]);
+
+  // Re-validate an applied promo if the cart changes (item-restricted /
+  // BOGO discounts can recompute). If validation now fails, clear it.
+  useEffect(() => {
+    if (!appliedPromo) return;
+    if (cart.length === 0 || subtotalCents === 0) {
+      setAppliedPromo(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const quote = await validateCoupon({
+          restaurantId: restaurant.id,
+          code: appliedPromo.code,
+          items: cart.map((c) => ({
+            menuItemId: c.menuItemId,
+            quantity: c.qty,
+            unitPriceInCents: c.unitPriceInCents,
+          })),
+          subtotalInCents: subtotalCents,
+        });
+        if (!cancelled) setAppliedPromo(quote);
+      } catch (err) {
+        if (!cancelled) {
+          setAppliedPromo(null);
+          setPromoError(err instanceof Error ? err.message : 'Promo no longer applies');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, subtotalCents]);
+
+  const discountCents = appliedPromo?.discountInCents ?? 0;
+  const totalCents = Math.max(0, subtotalCents + taxCents - discountCents);
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -191,6 +296,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         subtotalInCents: subtotalCents,
         taxInCents: taxCents,
         totalInCents: totalCents,
+        couponCode: appliedPromo?.code,
       });
 
       if (result.paymentMethod === 'IN_STORE') {
@@ -314,7 +420,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             <p className="py-10 text-center text-[var(--color-muted)]">No menu items available.</p>
           ) : (
             filteredCategories.map((cat) => (
-              <div key={cat.id} className="mb-8">
+              <div key={cat.id} id={categoryAnchorId(cat.name)} className="mb-8 scroll-mt-24">
                 <h2 className="mb-1 text-xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>{cat.name}</h2>
                 {cat.description && <p className="mb-4 text-sm text-[var(--color-muted)]">{cat.description}</p>}
                 <div className="space-y-3">
@@ -474,11 +580,31 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                   ))}
                 </div>
 
+                <CouponField
+                  promoInput={promoInput}
+                  appliedPromo={appliedPromo}
+                  promoError={promoError}
+                  validating={validatingPromo}
+                  disabled={step.kind !== 'form'}
+                  onChange={(v) => {
+                    setPromoInput(v);
+                    if (promoError) setPromoError(null);
+                  }}
+                  onApply={() => void applyPromo()}
+                  onRemove={removePromo}
+                />
+
                 <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
                   <div className="flex justify-between text-[var(--color-muted)]">
                     <span>Subtotal</span>
                     <span>{formatPrice(subtotalCents)}</span>
                   </div>
+                  {discountCents > 0 && appliedPromo && (
+                    <div className="flex justify-between text-green-700">
+                      <span>Promo ({appliedPromo.code})</span>
+                      <span>–{formatPrice(discountCents)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-[var(--color-muted)]">
                     <span>Tax</span>
                     <span>{formatPrice(taxCents)}</span>
@@ -647,5 +773,72 @@ function CheckoutForm({
               : `Place order — ${formatPrice(totalCents)}`}
       </button>
     </form>
+  );
+}
+
+interface CouponFieldProps {
+  promoInput: string;
+  appliedPromo: CouponQuoteResponse | null;
+  promoError: string | null;
+  validating: boolean;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  onApply: () => void;
+  onRemove: () => void;
+}
+
+function CouponField({
+  promoInput,
+  appliedPromo,
+  promoError,
+  validating,
+  disabled,
+  onChange,
+  onApply,
+  onRemove,
+}: CouponFieldProps) {
+  if (appliedPromo) {
+    return (
+      <div className="mt-4 flex items-center justify-between rounded border border-green-200 bg-green-50 px-3 py-2 text-sm">
+        <div>
+          <span className="font-semibold text-green-800">{appliedPromo.code}</span>
+          <span className="ml-2 text-green-700">{appliedPromo.summary}</span>
+        </div>
+        {!disabled && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs font-semibold text-green-800 underline-offset-2 hover:underline"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-4">
+      <div className="flex items-stretch gap-2">
+        <input
+          type="text"
+          placeholder="Promo code"
+          value={promoInput}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled || validating}
+          autoCapitalize="characters"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded border border-[var(--color-border)] px-3 py-2 text-sm uppercase focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+        />
+        <button
+          type="button"
+          onClick={onApply}
+          disabled={disabled || validating || !promoInput.trim()}
+          className="rounded border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-surface)] disabled:opacity-50"
+        >
+          {validating ? '…' : 'Apply'}
+        </button>
+      </div>
+      {promoError && <p className="mt-1 text-xs text-red-500">{promoError}</p>}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { IsOpenResult, MenuCategory, MenuItem, Restaurant, StorefrontTheme } from '#/lib/api'
 import { formatPrice } from '#/lib/api'
+import { categoryAnchorId } from '#/lib/category-slug'
 import { isCategoryAvailableNow } from '#/lib/menu-availability'
 import { formatReopens } from './formatReopens'
 import {
@@ -302,7 +303,7 @@ function CategoryBlock({ category, theme }: CategoryBlockProps) {
   const bodyFont = bodyFontFamily(theme)
 
   return (
-    <div className="mb-12">
+    <div id={categoryAnchorId(category.name)} className="mb-12 scroll-mt-24">
       <div className="mb-6 border-b border-[var(--color-border)] pb-3">
         <h3
           className={`${typographyClass('sectionHeading', theme)} text-[var(--color-primary)]`}

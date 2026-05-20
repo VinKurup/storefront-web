@@ -212,7 +212,7 @@ function ContactStep({
         reservedAt,
         customerName: name.trim(),
         customerPhone: phone.trim(),
-        customerEmail: email.trim() || undefined,
+        customerEmail: email.trim(),
         notes: notes.trim() || undefined,
       });
       onBooked(r);
@@ -254,8 +254,9 @@ function ContactStep({
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-[var(--color-muted)]">Email (optional)</span>
+        <span className="mb-1 block text-xs font-medium text-[var(--color-muted)]">Email</span>
         <input
+          required
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

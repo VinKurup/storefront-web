@@ -3,7 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Order Online</title>
+    <!-- SEO_HEAD: replaced server-side by courier-api with per-tenant title,
+         meta tags, and JSON-LD before the HTML is sent. In dev (Vite serves
+         this file directly), no injection happens and the SPA's TanStack
+         Router head() sets the title client-side after hydration. -->
+    <!-- SEO_HEAD -->
   </head>
   <body class="min-h-screen font-sans antialiased">
     <div id="root"></div>

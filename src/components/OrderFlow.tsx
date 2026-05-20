@@ -280,7 +280,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         paymentMethod: values.paymentMethod,
         customerName: values.customerName,
         customerEmail: values.customerEmail,
-        customerPhone: values.customerPhone || undefined,
+        customerPhone: values.customerPhone,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           name: c.name,
@@ -719,7 +719,7 @@ function CheckoutForm({
       <div>
         <input
           type="tel"
-          placeholder="Phone number (optional)"
+          placeholder="Phone number"
           autoComplete="tel"
           {...register('customerPhone')}
           className={inputClass}

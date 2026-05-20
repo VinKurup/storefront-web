@@ -548,7 +548,7 @@ export interface BookReservationInput {
   reservedAt: string;
   customerName: string;
   customerPhone: string;
-  customerEmail?: string;
+  customerEmail: string;
   notes?: string;
 }
 

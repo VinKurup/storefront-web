@@ -13,6 +13,7 @@ import { SplitHeroSection } from './SplitHeroSection'
 import { ImageGridSection } from './ImageGridSection'
 import { FullBleedBannerSection } from './FullBleedBannerSection'
 import { CarouselSection } from './CarouselSection'
+import { ColumnsSection } from './ColumnsSection'
 import { MenuDisplay, type MenuCategoryNav } from './MenuDisplay'
 
 interface SectionRendererProps {
@@ -91,6 +92,8 @@ export function SectionRenderer({ sections, theme, restaurant, categories, onOrd
               return <ImageGridSection props={props} theme={theme} />
             case 'carousel':
               return <CarouselSection props={props} theme={theme} />
+            case 'columns':
+              return <ColumnsSection props={props} theme={theme} />
             default:
               return null
           }

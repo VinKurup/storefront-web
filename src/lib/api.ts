@@ -96,7 +96,8 @@ export interface StorefrontSection {
     | 'split_hero'
     | 'full_bleed_banner'
     | 'image_grid'
-    | 'carousel';
+    | 'carousel'
+    | 'columns';
   props: Record<string, unknown>;
 }
 

@@ -54,6 +54,8 @@ export interface Restaurant {
   isActive: boolean;
   deliveryEnabled: boolean;
   acceptedPaymentMethods: PaymentMethod[];
+  /** Server-computed sales-tax rate (percent) for this restaurant's province. */
+  taxRatePercent?: number;
   acceptsReservations: boolean;
   defaultTurnTimeMinutes: number;
   organization?: {
@@ -63,6 +65,26 @@ export interface Restaurant {
     storefront?: Storefront;
     loyaltyProgram?: { isActive: boolean } | null;
   };
+}
+
+/**
+ * The API's verdict on a single theme font: whether the platform can render
+ * it, and (if so) the exact `font-family` value to apply. Computed server-side
+ * from the canonical font catalog so the renderer holds no font list of its own.
+ */
+export interface ResolvedFont {
+  requested: string;
+  renderable: boolean;
+  family: string | null;
+  source: 'google' | 'fontshare' | null;
+  cssFamily: string | null;
+}
+
+export interface ResolvedThemeFonts {
+  heading: ResolvedFont | null;
+  body: ResolvedFont | null;
+  /** CDN stylesheet URLs to inject (one per font source actually in use). */
+  stylesheets: string[];
 }
 
 export interface StorefrontTheme {
@@ -76,7 +98,9 @@ export interface StorefrontTheme {
   heroImageUrl?: string;
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'full';
   spacing?: 'compact' | 'normal' | 'spacious';
-  headingStyle?: 'editorial' | 'modern' | 'friendly' | 'classic';
+  headingStyle?: 'editorial' | 'modern' | 'friendly' | 'classic' | 'heavy';
+  /** Server-resolved font verdict — populated on read responses, never stored. */
+  resolvedFonts?: ResolvedThemeFonts;
 }
 
 export interface StorefrontSection {
@@ -341,6 +365,7 @@ export interface CheckoutRequest {
   }>;
   subtotalInCents: number;
   taxInCents: number;
+  tipInCents?: number;
   totalInCents: number;
   notes?: string;
   /** Server validates + recomputes the discount. Client value is ignored. */

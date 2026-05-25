@@ -8,7 +8,7 @@ import { StorefrontFooter } from './StorefrontFooter';
 import { OrderDrawer } from './OrderDrawer';
 import { ReservationDrawer } from './ReservationDrawer';
 import { MenuAndCart } from '#/components/MenuAndCart';
-import { headingFontFamily } from './theme-utils';
+import { headingFontFamily, bodyFontFamily } from './theme-utils';
 
 interface StorefrontViewProps {
   data: StorefrontResponse;
@@ -48,9 +48,7 @@ export function StorefrontView({ data, previewMode = false }: StorefrontViewProp
       <div
         style={{
           backgroundColor: storefront.theme?.backgroundColor ?? '#FAFAFA',
-          fontFamily: storefront.theme?.bodyFont
-            ? `"${storefront.theme.bodyFont}", var(--font-sans)`
-            : undefined,
+          fontFamily: bodyFontFamily(storefront.theme),
         }}
       >
         {storefront.header && (

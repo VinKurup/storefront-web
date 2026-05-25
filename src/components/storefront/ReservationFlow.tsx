@@ -73,6 +73,7 @@ export function ReservationFlow({ slug, restaurantName, onClose, theme }: Reserv
           reservation={confirmed}
           restaurantName={restaurantName}
           onClose={onClose}
+          headingFont={themeHeadingFont}
         />
       )}
     </div>
@@ -301,17 +302,19 @@ function ConfirmedStep({
   reservation,
   restaurantName,
   onClose,
+  headingFont,
 }: {
   reservation: Reservation;
   restaurantName: string;
   onClose?: () => void;
+  headingFont?: string;
 }) {
   return (
     <div className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-8 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl">
         ✓
       </div>
-      <h2 className="text-2xl font-semibold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>You're booked!</h2>
+      <h2 className="text-2xl font-semibold text-[var(--color-primary)]" style={{ fontFamily: headingFont }}>You're booked!</h2>
       <p className="text-sm text-[var(--color-muted)]">
         We've reserved a table at {restaurantName} for {reservation.partySize}{' '}
         {reservation.partySize === 1 ? 'guest' : 'guests'} on{' '}

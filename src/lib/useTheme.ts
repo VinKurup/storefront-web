@@ -1,16 +1,16 @@
 import { useEffect } from 'react';
 import type { StorefrontTheme } from './api';
-import { canonicalGoogleFont } from './google-fonts';
 
 /**
  * Apply a storefront's theme tokens as CSS custom properties on <html>, and
- * lazy-load Google Fonts for the theme's heading + body font choices.
+ * lazy-load the brand's web fonts.
  *
- * Font names in the theme can be ANYTHING (the ingestion pipeline preserves
- * whatever was extracted from the source — paid Adobe Fonts, system fonts,
- * custom Squarespace fonts). We only attempt the Google Fonts URL for names
- * we recognize; unknown names are silently skipped, and the section's CSS
- * fallback chain takes over.
+ * Font resolution happens server-side: the API checks each theme font against
+ * the canonical catalog and hands back `theme.resolvedFonts.stylesheets` — the
+ * CDN URLs to load (Google and/or Fontshare). Unrecognized fonts (e.g. a paid
+ * Adobe Font from an imported Squarespace site) produce no stylesheet, and the
+ * section's CSS fallback chain takes over. The renderer holds no font list of
+ * its own.
  */
 export function useTheme(theme?: StorefrontTheme) {
   useEffect(() => {
@@ -26,26 +26,22 @@ export function useTheme(theme?: StorefrontTheme) {
       if (value) root.style.setProperty(prop, value);
     }
 
-    const loadableFonts = [theme.headingFont, theme.bodyFont]
-      .map((f) => canonicalGoogleFont(f))
-      .filter((f): f is string => Boolean(f));
-    let fontLink: HTMLLinkElement | null = null;
-    if (loadableFonts.length > 0) {
-      const families = loadableFonts
-        .map((f) => `family=${encodeURIComponent(f)}:wght@400;500;600;700`)
-        .join('&');
-      fontLink = document.createElement('link');
-      fontLink.rel = 'stylesheet';
-      fontLink.href = `https://fonts.googleapis.com/css2?${families}&display=swap`;
-      fontLink.id = 'storefront-brand-fonts';
-      if (!document.getElementById('storefront-brand-fonts')) {
-        document.head.appendChild(fontLink);
-      }
-    }
+    const links: HTMLLinkElement[] = [];
+    const stylesheets = theme.resolvedFonts?.stylesheets ?? [];
+    stylesheets.forEach((href, i) => {
+      const id = `storefront-brand-fonts-${i}`;
+      if (document.getElementById(id)) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.id = id;
+      document.head.appendChild(link);
+      links.push(link);
+    });
 
     return () => {
       for (const [prop] of props) root.style.removeProperty(prop);
-      fontLink?.remove();
+      for (const link of links) link.remove();
     };
   }, [theme]);
 }

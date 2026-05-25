@@ -23,6 +23,7 @@ export function StorefrontFooter({ footer, theme, restaurant }: StorefrontFooter
   const text = footer.text || `© ${new Date().getFullYear()} ${restaurant.name}. All rights reserved.`
   const showPoweredBy = footer.showPoweredBy !== false
   const socialLinks = footer.socialLinks ?? []
+  const platformDomain = import.meta.env.VITE_BASE_DOMAIN || 'runyourtable.com'
 
   return (
     <footer
@@ -48,6 +49,24 @@ export function StorefrontFooter({ footer, theme, restaurant }: StorefrontFooter
         </div>
       )}
       <p>{text}</p>
+      <div className="mt-3 flex justify-center gap-4 text-xs">
+        <a
+          href={`https://${platformDomain}/privacy`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline opacity-70 hover:opacity-100"
+        >
+          Privacy Policy
+        </a>
+        <a
+          href={`https://${platformDomain}/terms`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline opacity-70 hover:opacity-100"
+        >
+          Terms of Service
+        </a>
+      </div>
       {showPoweredBy && (
         <p className="mt-2 opacity-60">
           Powered by{' '}

@@ -30,8 +30,6 @@ import { headingFontFamily } from './storefront/theme-utils';
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
-const TAX_RATE = 0.05;
-
 interface OrderFlowProps {
   restaurant: Restaurant;
   categories: MenuCategory[];
@@ -52,6 +50,11 @@ type CheckoutStep =
   | { kind: 'form' }
   | { kind: 'paying'; clientSecret: string; orderId: string; pointsToEarn: number }
   | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number };
+
+/** Tip selection: none, a percentage of subtotal, or an explicit custom amount. */
+type TipChoice = { kind: 'none' } | { kind: 'percent'; percent: number } | { kind: 'custom' };
+
+const TIP_PERCENT_PRESETS = [15, 18, 20];
 
 export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme, pendingPromoCode }: OrderFlowProps) {
   const themeHeadingFont = headingFontFamily(theme);
@@ -130,7 +133,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   };
 
   const subtotalCents = cart.reduce((sum, c) => sum + cartItemTotal(c), 0);
-  const taxCents = Math.round(subtotalCents * TAX_RATE);
+  // Rate is server-computed from the restaurant's province; the backend
+  // recomputes authoritatively at checkout, so this is display-only.
+  const taxCents = Math.round((subtotalCents * (restaurant.taxRatePercent ?? 0)) / 100);
 
   // Coupon state. `promoInput` is the raw text in the input box. `appliedPromo`
   // is the server-validated quote; only the latter affects totals. `promoError`
@@ -230,7 +235,21 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   }, [cart, subtotalCents]);
 
   const discountCents = appliedPromo?.discountInCents ?? 0;
-  const totalCents = Math.max(0, subtotalCents + taxCents - discountCents);
+
+  // Tip — a kitchen tip for the pickup pilot (no driver yet), so it rides along
+  // to the restaurant. Tracked as a percentage preset of subtotal or an explicit
+  // custom dollar amount; percentages recompute as the cart changes. Tax is not
+  // charged on the tip.
+  const [tipChoice, setTipChoice] = useState<TipChoice>({ kind: 'none' });
+  const [customTipDollars, setCustomTipDollars] = useState('');
+  const tipCents =
+    tipChoice.kind === 'percent'
+      ? Math.round((subtotalCents * tipChoice.percent) / 100)
+      : tipChoice.kind === 'custom'
+        ? Math.max(0, Math.round((parseFloat(customTipDollars) || 0) * 100))
+        : 0;
+
+  const totalCents = Math.max(0, subtotalCents + taxCents + tipCents - discountCents);
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -295,6 +314,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         })),
         subtotalInCents: subtotalCents,
         taxInCents: taxCents,
+        tipInCents: tipCents,
         totalInCents: totalCents,
         couponCode: appliedPromo?.code,
       });
@@ -343,6 +363,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           onClick={() => {
             setStep({ kind: 'form' });
             form.reset();
+            setTipChoice({ kind: 'none' });
+            setCustomTipDollars('');
           }}
           className="rounded bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
         >
@@ -594,6 +616,15 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                   onRemove={removePromo}
                 />
 
+                <TipSelector
+                  tipChoice={tipChoice}
+                  customTipDollars={customTipDollars}
+                  tipCents={tipCents}
+                  disabled={step.kind !== 'form'}
+                  onChoose={setTipChoice}
+                  onCustomChange={setCustomTipDollars}
+                />
+
                 <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
                   <div className="flex justify-between text-[var(--color-muted)]">
                     <span>Subtotal</span>
@@ -609,6 +640,12 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                     <span>Tax</span>
                     <span>{formatPrice(taxCents)}</span>
                   </div>
+                  {tipCents > 0 && (
+                    <div className="flex justify-between text-[var(--color-muted)]">
+                      <span>Tip</span>
+                      <span>{formatPrice(tipCents)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between font-semibold text-[var(--color-primary)]">
                     <span>Total</span>
                     <span>{formatPrice(totalCents)}</span>
@@ -773,6 +810,72 @@ function CheckoutForm({
               : `Place order — ${formatPrice(totalCents)}`}
       </button>
     </form>
+  );
+}
+
+interface TipSelectorProps {
+  tipChoice: TipChoice;
+  customTipDollars: string;
+  tipCents: number;
+  disabled: boolean;
+  onChoose: (choice: TipChoice) => void;
+  onCustomChange: (value: string) => void;
+}
+
+function TipSelector({ tipChoice, customTipDollars, tipCents, disabled, onChoose, onCustomChange }: TipSelectorProps) {
+  const baseBtn =
+    'flex-1 rounded border px-2 py-1.5 text-sm font-semibold transition disabled:opacity-50';
+  const isActive = (c: TipChoice) =>
+    c.kind === tipChoice.kind && (c.kind !== 'percent' || c.percent === (tipChoice as { percent: number }).percent);
+  const cls = (c: TipChoice) =>
+    `${baseBtn} ${
+      isActive(c)
+        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+        : 'border-[var(--color-border)] text-[var(--color-primary)] hover:bg-[var(--color-surface)]'
+    }`;
+
+  return (
+    <div className="mt-4">
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+        Add a tip
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={disabled} onClick={() => onChoose({ kind: 'none' })} className={cls({ kind: 'none' })}>
+          None
+        </button>
+        {TIP_PERCENT_PRESETS.map((percent) => (
+          <button
+            key={percent}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChoose({ kind: 'percent', percent })}
+            className={cls({ kind: 'percent', percent })}
+          >
+            {percent}%
+          </button>
+        ))}
+        <button type="button" disabled={disabled} onClick={() => onChoose({ kind: 'custom' })} className={cls({ kind: 'custom' })}>
+          Custom
+        </button>
+      </div>
+      {tipChoice.kind === 'custom' && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="text-sm text-[var(--color-muted)]">$</span>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={customTipDollars}
+            disabled={disabled}
+            onChange={(e) => onCustomChange(e.target.value)}
+            className="w-24 rounded border border-[var(--color-border)] px-2 py-1.5 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+          />
+          {tipCents > 0 && <span className="text-xs text-[var(--color-muted)]">{formatPrice(tipCents)} tip</span>}
+        </div>
+      )}
+    </div>
   );
 }
 

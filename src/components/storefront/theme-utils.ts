@@ -1,5 +1,4 @@
 import type { StorefrontTheme } from '#/lib/api'
-import { canonicalGoogleFont } from '#/lib/google-fonts'
 
 /** Maps borderRadius setting to Tailwind-compatible values */
 export function borderRadiusClass(theme?: StorefrontTheme): string {
@@ -43,21 +42,19 @@ export function text(theme?: StorefrontTheme): string {
 }
 
 /**
- * Return a `font-family` CSS value for the theme's heading font IF the font
- * is a known Google Font (so useTheme will have lazy-loaded it). Returns
- * undefined otherwise — section components should pass undefined into the
- * inline `fontFamily` style so the platform default takes over instead of
- * leaving an unloadable font name in the cascade.
+ * Return a `font-family` CSS value for the theme's heading font IF the platform
+ * can render it (the API resolved it against the catalog and useTheme loaded the
+ * stylesheet). Returns undefined otherwise — section components pass undefined
+ * into the inline `fontFamily` style so the platform default takes over instead
+ * of leaving an unloadable font name in the cascade.
  */
 export function headingFontFamily(theme?: StorefrontTheme): string | undefined {
-  const name = canonicalGoogleFont(theme?.headingFont)
-  return name ? `"${name}", serif` : undefined
+  return theme?.resolvedFonts?.heading?.cssFamily ?? undefined
 }
 
-/** Same as headingFontFamily, but for the body font. Fallback chain ends with sans-serif. */
+/** Same as headingFontFamily, but for the body font. */
 export function bodyFontFamily(theme?: StorefrontTheme): string | undefined {
-  const name = canonicalGoogleFont(theme?.bodyFont)
-  return name ? `"${name}", sans-serif` : undefined
+  return theme?.resolvedFonts?.body?.cssFamily ?? undefined
 }
 
 /**
@@ -74,7 +71,7 @@ export type TypographyRole =
   | 'body'            // paragraph text in content-heavy sections
   | 'caption'         // small text (item descriptions, footer, image captions)
 
-export type HeadingStyle = 'editorial' | 'modern' | 'friendly' | 'classic'
+export type HeadingStyle = 'editorial' | 'modern' | 'friendly' | 'classic' | 'heavy'
 
 /**
  * Maps each preset → role → Tailwind classes. Presets bundle the typographic
@@ -118,6 +115,14 @@ const TYPOGRAPHY_PRESETS: Record<HeadingStyle, Record<TypographyRole, string>> =
     subtitle: 'text-base italic',
     body: 'text-base leading-relaxed',
     caption: 'text-sm',
+  },
+  heavy: {
+    display: 'text-5xl font-black tracking-tight md:text-7xl',
+    sectionHeading: 'text-4xl font-black tracking-tight md:text-5xl',
+    subheading: 'text-2xl font-extrabold leading-tight md:text-3xl',
+    subtitle: 'text-lg font-bold',
+    body: 'text-lg leading-relaxed',
+    caption: 'text-sm font-medium',
   },
 }
 

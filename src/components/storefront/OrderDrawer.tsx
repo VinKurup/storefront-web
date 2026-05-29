@@ -71,7 +71,7 @@ export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatu
             <span className="text-2xl leading-none">×</span>
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5">
+        <div className="flex-1 overflow-y-auto px-5 md:overflow-hidden">
           {open && <OrderFlow restaurant={restaurant} categories={categories} compact isOpenStatus={isOpenStatus} theme={theme} />}
         </div>
       </aside>

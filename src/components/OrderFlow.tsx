@@ -52,9 +52,6 @@ type CheckoutStep =
   | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number };
 
 /** Tip selection: none, a percentage of subtotal, or an explicit custom amount. */
-type TipChoice = { kind: 'none' } | { kind: 'percent'; percent: number } | { kind: 'custom' };
-
-const TIP_PERCENT_PRESETS = [15, 18, 20];
 
 export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme, pendingPromoCode }: OrderFlowProps) {
   const themeHeadingFont = headingFontFamily(theme);
@@ -238,17 +235,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   const discountCents = appliedPromo?.discountInCents ?? 0;
 
   // Tip — a kitchen tip for the pickup pilot (no driver yet), so it rides along
-  // to the restaurant. Tracked as a percentage preset of subtotal or an explicit
-  // custom dollar amount; percentages recompute as the cart changes. Tax is not
-  // charged on the tip.
-  const [tipChoice, setTipChoice] = useState<TipChoice>({ kind: 'none' });
+  // to the restaurant. Single dollar input; tax is not charged on the tip.
   const [customTipDollars, setCustomTipDollars] = useState('');
-  const tipCents =
-    tipChoice.kind === 'percent'
-      ? Math.round((subtotalCents * tipChoice.percent) / 100)
-      : tipChoice.kind === 'custom'
-        ? Math.max(0, Math.round((parseFloat(customTipDollars) || 0) * 100))
-        : 0;
+  const tipCents = Math.max(0, Math.round((parseFloat(customTipDollars) || 0) * 100));
 
   const totalCents = Math.max(0, subtotalCents + taxCents + tipCents - discountCents);
 
@@ -365,7 +354,6 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           onClick={() => {
             setStep({ kind: 'form' });
             form.reset();
-            setTipChoice({ kind: 'none' });
             setCustomTipDollars('');
           }}
           className="rounded bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
@@ -381,12 +369,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   // on desktop (side-by-side with a fixed-width cart column that won't get
   // squeezed by the unreliable `lg:` viewport breakpoint).
   const containerClass = compact
-    ? 'grid gap-5 py-6 md:grid-cols-[1fr_18rem]'
+    ? 'grid gap-5 py-6 md:h-full md:min-h-0 md:gap-0 md:py-0 md:grid-cols-[1fr_18rem]'
     : 'grid gap-8 py-10 lg:grid-cols-3';
-  const itemsColClass = compact ? 'min-w-0' : 'lg:col-span-2';
-  const cartColClass = compact ? '' : 'lg:col-span-1';
+  const itemsColClass = compact
+    ? 'min-w-0 md:min-h-0 md:overflow-y-auto md:py-6 md:pr-4'
+    : 'lg:col-span-2';
+  const cartColClass = compact
+    ? 'md:min-h-0 md:overflow-y-auto md:py-6 md:pl-4'
+    : 'lg:col-span-1';
   const cartInnerClass = compact
-    ? 'rounded-lg border border-[var(--color-border)] bg-white p-5 md:sticky md:top-4'
+    ? 'rounded-lg border border-[var(--color-border)] bg-white p-5'
     : 'sticky top-20 rounded-lg border border-[var(--color-border)] bg-white p-5';
 
   return (
@@ -619,11 +611,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 />
 
                 <TipSelector
-                  tipChoice={tipChoice}
                   customTipDollars={customTipDollars}
                   tipCents={tipCents}
                   disabled={step.kind !== 'form'}
-                  onChoose={setTipChoice}
                   onCustomChange={setCustomTipDollars}
                 />
 
@@ -828,67 +818,33 @@ function CheckoutForm({
 }
 
 interface TipSelectorProps {
-  tipChoice: TipChoice;
   customTipDollars: string;
   tipCents: number;
   disabled: boolean;
-  onChoose: (choice: TipChoice) => void;
   onCustomChange: (value: string) => void;
 }
 
-function TipSelector({ tipChoice, customTipDollars, tipCents, disabled, onChoose, onCustomChange }: TipSelectorProps) {
-  const baseBtn =
-    'flex-1 rounded border px-2 py-1.5 text-sm font-semibold transition disabled:opacity-50';
-  const isActive = (c: TipChoice) =>
-    c.kind === tipChoice.kind && (c.kind !== 'percent' || c.percent === (tipChoice as { percent: number }).percent);
-  const cls = (c: TipChoice) =>
-    `${baseBtn} ${
-      isActive(c)
-        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
-        : 'border-[var(--color-border)] text-[var(--color-primary)] hover:bg-[var(--color-surface)]'
-    }`;
-
+function TipSelector({ customTipDollars, tipCents, disabled, onCustomChange }: TipSelectorProps) {
   return (
     <div className="mt-4">
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
         Add a tip
       </p>
-      <div className="flex gap-2">
-        <button type="button" disabled={disabled} onClick={() => onChoose({ kind: 'none' })} className={cls({ kind: 'none' })}>
-          None
-        </button>
-        {TIP_PERCENT_PRESETS.map((percent) => (
-          <button
-            key={percent}
-            type="button"
-            disabled={disabled}
-            onClick={() => onChoose({ kind: 'percent', percent })}
-            className={cls({ kind: 'percent', percent })}
-          >
-            {percent}%
-          </button>
-        ))}
-        <button type="button" disabled={disabled} onClick={() => onChoose({ kind: 'custom' })} className={cls({ kind: 'custom' })}>
-          Custom
-        </button>
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-[var(--color-muted)]">$</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          inputMode="decimal"
+          placeholder="0.00"
+          value={customTipDollars}
+          disabled={disabled}
+          onChange={(e) => onCustomChange(e.target.value)}
+          className="w-28 rounded border border-[var(--color-border)] px-2 py-1.5 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+        />
+        {tipCents > 0 && <span className="text-xs text-[var(--color-muted)]">{formatPrice(tipCents)} tip</span>}
       </div>
-      {tipChoice.kind === 'custom' && (
-        <div className="mt-2 flex items-center gap-2">
-          <span className="text-sm text-[var(--color-muted)]">$</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            inputMode="decimal"
-            placeholder="0.00"
-            value={customTipDollars}
-            disabled={disabled}
-            onChange={(e) => onCustomChange(e.target.value)}
-            className="w-24 rounded border border-[var(--color-border)] px-2 py-1.5 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-          />
-          {tipCents > 0 && <span className="text-xs text-[var(--color-muted)]">{formatPrice(tipCents)} tip</span>}
-        </div>
-      )}
     </div>
   );
 }

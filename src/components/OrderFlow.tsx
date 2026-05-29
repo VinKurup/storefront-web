@@ -235,9 +235,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   const discountCents = appliedPromo?.discountInCents ?? 0;
 
   // Tip — a kitchen tip for the pickup pilot (no driver yet), so it rides along
-  // to the restaurant. Single dollar input; tax is not charged on the tip.
-  const [customTipDollars, setCustomTipDollars] = useState('');
-  const tipCents = Math.max(0, Math.round((parseFloat(customTipDollars) || 0) * 100));
+  // to the restaurant. Single input with a $/% unit toggle; tax is not charged on the tip.
+  const [tipInput, setTipInput] = useState('');
+  const [tipUnit, setTipUnit] = useState<'dollars' | 'percent'>('dollars');
+  const tipCents = (() => {
+    const n = parseFloat(tipInput);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return tipUnit === 'percent'
+      ? Math.max(0, Math.round((subtotalCents * n) / 100))
+      : Math.max(0, Math.round(n * 100));
+  })();
 
   const totalCents = Math.max(0, subtotalCents + taxCents + tipCents - discountCents);
 
@@ -354,7 +361,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           onClick={() => {
             setStep({ kind: 'form' });
             form.reset();
-            setCustomTipDollars('');
+            setTipInput('');
           }}
           className="rounded bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
         >
@@ -611,10 +618,12 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 />
 
                 <TipSelector
-                  customTipDollars={customTipDollars}
+                  tipInput={tipInput}
+                  tipUnit={tipUnit}
                   tipCents={tipCents}
                   disabled={step.kind !== 'form'}
-                  onCustomChange={setCustomTipDollars}
+                  onInputChange={setTipInput}
+                  onUnitChange={setTipUnit}
                 />
 
                 <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
@@ -818,31 +827,58 @@ function CheckoutForm({
 }
 
 interface TipSelectorProps {
-  customTipDollars: string;
+  tipInput: string;
+  tipUnit: 'dollars' | 'percent';
   tipCents: number;
   disabled: boolean;
-  onCustomChange: (value: string) => void;
+  onInputChange: (value: string) => void;
+  onUnitChange: (unit: 'dollars' | 'percent') => void;
 }
 
-function TipSelector({ customTipDollars, tipCents, disabled, onCustomChange }: TipSelectorProps) {
+function TipSelector({ tipInput, tipUnit, tipCents, disabled, onInputChange, onUnitChange }: TipSelectorProps) {
+  const toggleBtn = (active: boolean) =>
+    `px-2.5 py-1.5 text-sm font-semibold transition disabled:opacity-50 ${
+      active
+        ? 'bg-[var(--color-primary)] text-white'
+        : 'bg-white text-[var(--color-primary)] hover:bg-[var(--color-surface)]'
+    }`;
   return (
     <div className="mt-4">
       <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-        Add a tip
+        Tip <span className="font-normal normal-case">(optional)</span>
       </p>
       <div className="flex items-center gap-2">
-        <span className="text-sm text-[var(--color-muted)]">$</span>
         <input
           type="number"
           min="0"
-          step="0.01"
+          step={tipUnit === 'percent' ? '1' : '0.01'}
           inputMode="decimal"
-          placeholder="0.00"
-          value={customTipDollars}
+          placeholder={tipUnit === 'percent' ? '0' : '0.00'}
+          value={tipInput}
           disabled={disabled}
-          onChange={(e) => onCustomChange(e.target.value)}
-          className="w-28 rounded border border-[var(--color-border)] px-2 py-1.5 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
+          onChange={(e) => onInputChange(e.target.value)}
+          className="w-24 rounded border border-[var(--color-border)] px-2 py-1.5 text-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
         />
+        <div className="inline-flex overflow-hidden rounded border border-[var(--color-border)]">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onUnitChange('dollars')}
+            className={toggleBtn(tipUnit === 'dollars')}
+            aria-pressed={tipUnit === 'dollars'}
+          >
+            $
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onUnitChange('percent')}
+            className={toggleBtn(tipUnit === 'percent')}
+            aria-pressed={tipUnit === 'percent'}
+          >
+            %
+          </button>
+        </div>
         {tipCents > 0 && <span className="text-xs text-[var(--color-muted)]">{formatPrice(tipCents)} tip</span>}
       </div>
     </div>

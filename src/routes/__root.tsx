@@ -1,10 +1,11 @@
 import { Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { ClerkProvider } from '@clerk/react';
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { fetchStorefrontByHost } from '#/lib/api';
 import { BridgeSessionProvider } from '#/lib/bridge-session';
 import { isPrimaryHost } from '#/lib/host';
+import { MarketingOptInBanner } from '#/components/MarketingOptInBanner';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -55,7 +56,20 @@ function RootLayout() {
   // Tenant host: bridge session, no Clerk on this origin.
   return (
     <BridgeSessionProvider>
-      <Outlet />
+      <TenantShell />
     </BridgeSessionProvider>
+  );
+}
+
+function TenantShell() {
+  // The root loader already ensured this query is in cache — useQuery here
+  // is just a typed read, no extra fetch.
+  const { data } = useQuery(storefrontByHostQuery(window.location.host));
+  const restaurantName = data?.restaurant?.name;
+  return (
+    <>
+      {restaurantName && <MarketingOptInBanner restaurantName={restaurantName} />}
+      <Outlet />
+    </>
   );
 }

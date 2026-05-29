@@ -12,6 +12,12 @@ export const checkoutSchema = z.object({
     .trim()
     .min(7, 'Enter a valid phone number')
     .regex(/^[+\d\s().-]+$/, 'Phone can only contain digits, spaces, and + ( ) -'),
+  /**
+   * Explicit marketing consent. Form initializes to false in OrderFlow's
+   * defaultValues — CASL / CAN-SPAM rule out pre-checked boxes, so this
+   * is a required boolean that the form sets to false until the user clicks.
+   */
+  marketingOptIn: z.boolean(),
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutSchema>;

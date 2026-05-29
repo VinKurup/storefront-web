@@ -83,6 +83,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       customerName: '',
       customerPhone: '',
       customerEmail: '',
+      marketingOptIn: false,
     },
   });
 
@@ -300,6 +301,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         customerName: values.customerName,
         customerEmail: values.customerEmail,
         customerPhone: values.customerPhone,
+        marketingOptIn: values.marketingOptIn,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           name: c.name,
@@ -675,6 +677,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                       isClosed={isClosed}
                       closedReason={isOpenStatus?.reason}
                       closedReopens={closedReopens}
+                      restaurantName={restaurant.name}
                     />
                   )}
                 </div>
@@ -710,6 +713,7 @@ interface CheckoutFormProps {
   isClosed: boolean;
   closedReason?: string;
   closedReopens: string | null;
+  restaurantName: string;
 }
 
 function CheckoutForm({
@@ -723,6 +727,7 @@ function CheckoutForm({
   isClosed,
   closedReason,
   closedReopens,
+  restaurantName,
 }: CheckoutFormProps) {
   const { register, formState: { errors } } = form;
   const inputClass =
@@ -783,6 +788,15 @@ function CheckoutForm({
           </div>
         </fieldset>
       )}
+
+      <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--color-muted)]">
+        <input
+          type="checkbox"
+          {...register('marketingOptIn')}
+          className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
+        />
+        <span>Email me deals and updates from {restaurantName}.</span>
+      </label>
 
       {submitError && <p className="text-sm text-red-500">{submitError}</p>}
 

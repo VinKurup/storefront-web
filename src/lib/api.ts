@@ -370,6 +370,8 @@ export interface CheckoutRequest {
   notes?: string;
   /** Server validates + recomputes the discount. Client value is ignored. */
   couponCode?: string;
+  /** Customer checked the "email me deals" box on the checkout form. */
+  marketingOptIn?: boolean;
 }
 
 export type CheckoutResponse =
@@ -538,6 +540,31 @@ export async function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null>
   const res = await apiFetch(`${API_URL}/v1/shopper/loyalty`);
   if (!res.ok) return null;
   return (await res.json()) as ShopperLoyaltyRow[];
+}
+
+// ─── Marketing opt-in (bridge-authed) ──────────────────────────────────────
+
+export interface MarketingOptInStatus {
+  optedIn: boolean;
+  hasCustomerRow: boolean;
+}
+
+export async function fetchMarketingOptInStatus(): Promise<MarketingOptInStatus | null> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/marketing-opt-in`);
+  if (!res.ok) return null;
+  return (await res.json()) as MarketingOptInStatus;
+}
+
+export async function setMarketingOptIn(
+  source: 'post-signin' | 'profile',
+): Promise<{ ok: boolean; customerId?: string }> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/marketing-opt-in`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source }),
+  });
+  if (!res.ok) return { ok: false };
+  return (await res.json()) as { ok: boolean; customerId?: string };
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────

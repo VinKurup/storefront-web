@@ -1,4 +1,24 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+/**
+ * On platform-owned hosts (runyourtable.com and its subdomains), the SPA hits
+ * the API directly at its absolute origin. On custom-domain hosts, it hits
+ * a same-origin `/api/*` path, which the `rt-storefront-edge` Cloudflare
+ * Worker proxies to the API while preserving the shopper session cookie.
+ *
+ * The cookie carve-out matters: a cookie scoped to `.runyourtable.com` is
+ * not sent by browsers on a request from `theirrestaurant.com` to
+ * `api.runyourtable.com` (different registrable domains). Safari ITP and the
+ * Chrome third-party-cookie phase-out enforce this. Same-origin via the
+ * worker sidesteps both.
+ */
+function isCustomDomainHost(host: string): boolean {
+  const base = (import.meta.env.VITE_BASE_DOMAIN as string | undefined) ?? 'runyourtable.com';
+  return host !== base && !host.endsWith(`.${base}`) && !host.endsWith('.localhost');
+}
+
+const API_URL =
+  typeof window !== 'undefined' && isCustomDomainHost(window.location.host)
+    ? '/api'
+    : (import.meta.env.VITE_API_URL || 'http://localhost:4000');
 
 /**
  * CSRF token for the bridge session, set by BridgeSessionProvider after

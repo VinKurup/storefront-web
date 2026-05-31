@@ -26,7 +26,7 @@ import type {
 import { checkoutSchema, type CheckoutFormValues } from '#/lib/checkout-schema';
 import { isCategoryAvailableNow } from '#/lib/menu-availability';
 import { formatReopens } from './storefront/formatReopens';
-import { headingFontFamily } from './storefront/theme-utils';
+import { headingFontFamily, primary, contrastText } from './storefront/theme-utils';
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
@@ -363,7 +363,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             form.reset();
             setTipInput('');
           }}
-          className="rounded bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
+          style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
+          className="rounded px-6 py-2.5 text-sm font-semibold transition hover:opacity-90"
         >
           Place another order
         </button>
@@ -533,7 +534,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
               ) : (
                 <a
                   href={buildPrimarySignInUrl()}
-                  className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
+                  style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
+                  className="rounded px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 >
                   Sign in
                 </a>
@@ -677,6 +679,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                       closedReason={isOpenStatus?.reason}
                       closedReopens={closedReopens}
                       restaurantName={restaurant.name}
+                      theme={theme}
                     />
                   )}
                 </div>
@@ -713,6 +716,7 @@ interface CheckoutFormProps {
   closedReason?: string;
   closedReopens: string | null;
   restaurantName: string;
+  theme?: StorefrontTheme;
 }
 
 function CheckoutForm({
@@ -727,6 +731,7 @@ function CheckoutForm({
   closedReason,
   closedReopens,
   restaurantName,
+  theme,
 }: CheckoutFormProps) {
   const { register, formState: { errors } } = form;
   const inputClass =
@@ -812,7 +817,8 @@ function CheckoutForm({
       <button
         type="submit"
         disabled={submitting || isClosed}
-        className="w-full rounded bg-[var(--color-primary)] py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-50"
+        style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
+        className="w-full rounded py-3 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
       >
         {isClosed
           ? 'Closed — orders unavailable'

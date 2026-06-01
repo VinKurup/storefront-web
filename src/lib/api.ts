@@ -12,7 +12,8 @@
  */
 function isCustomDomainHost(host: string): boolean {
   const base = (import.meta.env.VITE_BASE_DOMAIN as string | undefined) ?? 'runyourtable.com';
-  return host !== base && !host.endsWith(`.${base}`) && !host.endsWith('.localhost');
+  const hostname = host.split(':')[0];
+  return host !== base && !host.endsWith(`.${base}`) && hostname !== 'localhost' && !hostname.endsWith('.localhost');
 }
 
 const API_URL =

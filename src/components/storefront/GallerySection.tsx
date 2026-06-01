@@ -45,6 +45,8 @@ export function GallerySection({ props, theme }: GallerySectionProps) {
                 key={i}
                 src={img.url}
                 alt={img.alt || ''}
+                loading="lazy"
+                decoding="async"
                 className={`block w-full break-inside-avoid ${radius}`}
               />
             ))}
@@ -74,6 +76,8 @@ export function GallerySection({ props, theme }: GallerySectionProps) {
                   alt={img.alt || ''}
                   width={img.width}
                   height={img.height}
+                  loading="lazy"
+                  decoding="async"
                   className={`w-full object-cover ${radius}`}
                   style={{ aspectRatio: `${img.width} / ${img.height}` }}
                 />
@@ -84,6 +88,8 @@ export function GallerySection({ props, theme }: GallerySectionProps) {
                 key={i}
                 src={img.url}
                 alt={img.alt || ''}
+                loading="lazy"
+                decoding="async"
                 className={`h-48 w-full object-cover sm:h-56 ${radius}`}
               />
             )

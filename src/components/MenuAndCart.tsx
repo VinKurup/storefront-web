@@ -1,5 +1,5 @@
 import type { IsOpenResult, Restaurant, MenuCategory, StorefrontTheme } from '#/lib/api';
-import { OrderFlow } from './OrderFlow';
+import { LazyOrderFlow } from './LazyOrderFlow';
 
 interface MenuAndCartProps {
   restaurant: Restaurant;
@@ -19,7 +19,7 @@ export function MenuAndCart({
   pendingPromoCode,
 }: MenuAndCartProps) {
   return (
-    <OrderFlow
+    <LazyOrderFlow
       restaurant={restaurant}
       categories={categories}
       isOpenStatus={isOpenStatus}

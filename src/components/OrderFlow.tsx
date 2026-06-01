@@ -30,7 +30,7 @@ import { headingFontFamily, primary, contrastText } from './storefront/theme-uti
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
-interface OrderFlowProps {
+export interface OrderFlowProps {
   restaurant: Restaurant;
   categories: MenuCategory[];
   /** Compact mode collapses the side-by-side cart into a vertical stack and uses a

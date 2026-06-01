@@ -85,7 +85,7 @@ export function ImageGridSection({ props, theme }: ImageGridSectionProps) {
                 key={i}
                 className={`mb-4 break-inside-avoid overflow-hidden bg-white ${radius}`}
               >
-                <img src={img.url} alt={img.alt ?? ''} className="block w-full" />
+                <img src={img.url} alt={img.alt ?? ''} loading="lazy" decoding="async" className="block w-full" />
                 {img.caption && (
                   <figcaption
                     className={`px-3 py-2 ${typographyClass('caption', theme)}`}
@@ -134,6 +134,8 @@ export function ImageGridSection({ props, theme }: ImageGridSectionProps) {
                     alt={img.alt ?? ''}
                     width={img.width}
                     height={img.height}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full object-cover"
                     style={{ aspectRatio: `${img.width} / ${img.height}` }}
                   />
@@ -141,6 +143,8 @@ export function ImageGridSection({ props, theme }: ImageGridSectionProps) {
                   <img
                     src={img.url}
                     alt={img.alt ?? ''}
+                    loading="lazy"
+                    decoding="async"
                     className={`w-full object-cover ${isFeature ? 'h-72 sm:h-full' : 'h-56'}`}
                   />
                 )}

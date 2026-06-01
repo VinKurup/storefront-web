@@ -62,6 +62,8 @@ export function AboutSection({ props, theme }: AboutSectionProps) {
             <img
               src={image}
               alt={heading}
+              loading="lazy"
+              decoding="async"
               className={`mx-auto mt-10 h-64 w-full max-w-3xl object-cover md:h-96 ${radius}`}
             />
           )}
@@ -80,6 +82,8 @@ export function AboutSection({ props, theme }: AboutSectionProps) {
               <img
                 src={image}
                 alt={heading}
+                loading="lazy"
+                decoding="async"
                 className={`h-48 w-48 object-cover md:h-64 md:w-64 ${theme?.borderRadius === 'full' ? 'rounded-full' : radius}`}
               />
             </div>
@@ -156,6 +160,8 @@ export function AboutSection({ props, theme }: AboutSectionProps) {
           <img
             src={image}
             alt={heading}
+            loading="lazy"
+            decoding="async"
             className={`h-64 w-full object-cover md:h-80 ${radius}`}
           />
         </div>

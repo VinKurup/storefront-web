@@ -62,6 +62,8 @@ export function FeaturedSection({ props, theme, categories }: FeaturedSectionPro
                   <img
                     src={item.imageUrl}
                     alt={item.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-48 w-full object-cover"
                   />
                 )}

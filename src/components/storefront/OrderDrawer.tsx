@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { IsOpenResult, MenuCategory, Restaurant, StorefrontTheme } from '#/lib/api'
-import { OrderFlow } from '../OrderFlow'
+import { LazyOrderFlow } from '../LazyOrderFlow'
 import { headingFontFamily } from './theme-utils'
 
 interface OrderDrawerProps {
@@ -72,7 +72,7 @@ export function OrderDrawer({ open, onClose, restaurant, categories, isOpenStatu
           </button>
         </header>
         <div className="flex-1 overflow-y-auto px-5 md:overflow-hidden">
-          {open && <OrderFlow restaurant={restaurant} categories={categories} compact isOpenStatus={isOpenStatus} theme={theme} />}
+          {open && <LazyOrderFlow restaurant={restaurant} categories={categories} compact isOpenStatus={isOpenStatus} theme={theme} />}
         </div>
       </aside>
     </div>

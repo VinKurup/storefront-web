@@ -32,6 +32,9 @@ export function SplitHeroSection({ props, theme, restaurant }: SplitHeroSectionP
       <img
         src={image}
         alt={headline}
+        // Above-the-fold hero image — eager + high priority for LCP.
+        fetchPriority="high"
+        decoding="async"
         className={`h-72 w-full object-cover md:h-[420px] ${radius}`}
       />
     </div>

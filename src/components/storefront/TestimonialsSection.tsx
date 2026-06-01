@@ -63,6 +63,8 @@ export function TestimonialsSection({ props, theme }: TestimonialsSectionProps) 
                     <img
                       src={t.imageUrl}
                       alt={t.name ?? ''}
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-10 rounded-full object-cover"
                     />
                   )}

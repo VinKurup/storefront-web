@@ -61,8 +61,11 @@ function SignInPage() {
     <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-6">
       <SignIn
         routing="hash"
-        afterSignInUrl={window.location.href}
-        afterSignUpUrl={window.location.href}
+        // Force Clerk back to THIS page after auth (overriding any redirect_url
+        // and Clerk's default app-home redirect) so HandoffOnSignIn can mint the
+        // bridge token. Renamed from afterSignInUrl/afterSignUpUrl in Clerk v6.
+        forceRedirectUrl={window.location.href}
+        signUpForceRedirectUrl={window.location.href}
       />
       <HandoffOnSignIn returnTo={return_to} />
     </div>

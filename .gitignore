@@ -6,3 +6,4 @@ dist
 .tanstack
 .DS_Store
 *.log
+.gstack/

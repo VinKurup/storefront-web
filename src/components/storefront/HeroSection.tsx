@@ -28,6 +28,10 @@ export function HeroSection({ props, theme, restaurant }: HeroSectionProps) {
           <img
             src={backgroundImage}
             alt=""
+            // LCP element: load eagerly with high priority so it isn't queued
+            // behind below-the-fold assets. (No loading="lazy" here on purpose.)
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div

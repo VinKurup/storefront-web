@@ -268,9 +268,13 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   // Tip — a kitchen tip for the pickup pilot (no driver yet), so it rides along
   // to the restaurant. Single input with a $/% unit toggle; tax is not charged on the tip.
+  // Tipping only makes sense when paying online; pay-at-pickup hides it entirely and
+  // never bills a tip, regardless of what may linger in the input.
   const [tipInput, setTipInput] = useState('');
   const [tipUnit, setTipUnit] = useState<'dollars' | 'percent'>('dollars');
+  const showTip = paymentMethod !== 'IN_STORE';
   const tipCents = (() => {
+    if (!showTip) return 0;
     const n = parseFloat(tipInput);
     if (!Number.isFinite(n) || n <= 0) return 0;
     return tipUnit === 'percent'
@@ -560,14 +564,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             onRemove={removePromo}
           />
 
-          <TipSelector
-            tipInput={tipInput}
-            tipUnit={tipUnit}
-            tipCents={tipCents}
-            disabled={step.kind !== 'form'}
-            onInputChange={setTipInput}
-            onUnitChange={setTipUnit}
-          />
+          {showTip && (
+            <TipSelector
+              tipInput={tipInput}
+              tipUnit={tipUnit}
+              tipCents={tipCents}
+              disabled={step.kind !== 'form'}
+              onInputChange={setTipInput}
+              onUnitChange={setTipUnit}
+            />
+          )}
 
           <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
             <div className="flex justify-between text-[var(--color-muted)]">

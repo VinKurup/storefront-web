@@ -10,7 +10,12 @@ import { useEffect, useState } from 'react';
  * the checkout form and Stripe Elements must mount exactly once.
  */
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
+  // Read the real match synchronously on first render (the storefront is a
+  // client SPA, so `window` exists). Starting at `false` would make callers
+  // briefly compute the mobile layout on desktop, flickering on mount.
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false,
+  );
 
   useEffect(() => {
     const mql = window.matchMedia(query);

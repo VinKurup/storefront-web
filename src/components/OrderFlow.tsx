@@ -314,6 +314,19 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   // a different hook count once an order completes ("Rendered fewer hooks").
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
+  // Lock background scroll while the mobile cart sheet is open. The drawer
+  // already locks the body, but on the standalone /menu page nothing does —
+  // without this the page scrolls under the open sheet. Saving/restoring the
+  // previous value keeps it safe even when the drawer's lock is also active.
+  useEffect(() => {
+    if (!sheetOpen || isDesktop) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [sheetOpen, isDesktop]);
+
   const visibleCategories = categories
     .filter((c) => isCategoryAvailableNow(c, restaurant.timezone, now))
     .filter((c) => c.isOrderable);
@@ -411,12 +424,12 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   const cartCount = cart.reduce((sum, c) => sum + c.qty, 0);
 
-  // In compact mode (drawer) at phone widths, the cart moves out of the column
-  // and into a bottom sheet you can pop open anytime. Matches Tailwind's `md:`
-  // (768px) — the same width below which the drawer is full-screen. JS branch
-  // (not CSS `hidden`) so the checkout form + Stripe Elements mount only once.
+  // At phone widths (<768px), on BOTH surfaces — the drawer (compact) and the
+  // standalone /menu page (non-compact) — the cart moves out of the column and
+  // into a bottom sheet you can pop open anytime. JS branch (not CSS `hidden`)
+  // so the checkout form + Stripe Elements mount only once.
   // `isDesktop` is read from the hook hoisted above the early return.
-  const useBottomSheet = compact && !isDesktop;
+  const useBottomSheet = !isDesktop;
 
   // Compact mode: drawer is full-screen on mobile (stack vertically) and ~768px
   // on desktop (side-by-side with a fixed-width cart column that won't get
@@ -430,7 +443,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     : 'grid gap-8 py-10 lg:grid-cols-3';
   const itemsColClass = compact
     ? 'min-w-0 md:min-h-0 md:overflow-y-auto md:pb-6 md:pr-4'
-    : 'lg:col-span-2';
+    : 'min-w-0 lg:col-span-2';
   const cartColClass = compact
     ? 'md:min-h-0 md:overflow-y-auto md:py-6 md:pl-4'
     : 'lg:col-span-1';
@@ -623,7 +636,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           {visibleCategories.length > 1 && (
             // Skip/Uber-style category bar: chips that scroll horizontally and
             // stay pinned to the top of the menu's scroll area while you browse.
-            <div className="sticky top-0 z-20 mb-6 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+            <div
+              className={`sticky top-0 z-20 mb-6 border-b border-[var(--color-border)] ${
+                // Opaque background so items scroll cleanly under the pinned bar.
+                // In the drawer the surroundings are `--color-surface` (the brand
+                // background); the standalone /menu page is the near-white body
+                // (#FAFAFA), so use white there — `--color-surface` would read as
+                // a lone brand-colored band, which it isn't anywhere else.
+                compact ? 'bg-[var(--color-surface)]' : 'bg-white'
+              }`}
+            >
               <div className="flex gap-2 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button onClick={() => setActiveCategory(null)} className={categoryChipClass(!activeCategory)}>
                   All
@@ -749,7 +771,11 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="sticky bottom-0 z-10 -mx-5 mt-2 flex items-center justify-between border-t border-[var(--color-border)] bg-white px-5 py-3.5 text-left shadow-[0_-2px_12px_rgba(0,0,0,0.08)]"
+            className={`sticky bottom-0 z-10 mt-2 flex items-center justify-between border-t border-[var(--color-border)] bg-white py-3.5 text-left shadow-[0_-2px_12px_rgba(0,0,0,0.08)] ${
+              // Full-bleed to the surface edge: the drawer body pads px-5,
+              // the /menu page wraps px-4. Match so the bar isn't 4px short.
+              compact ? '-mx-5 px-5' : '-mx-4 px-4'
+            }`}
           >
             <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-primary)]">
               <CartGlyph />

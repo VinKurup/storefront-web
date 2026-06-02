@@ -11,6 +11,7 @@ import {
 } from '#/lib/api';
 import type { CouponQuoteResponse } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
+import { useMediaQuery } from '#/lib/useMediaQuery';
 import { buildPrimarySignInUrl } from '#/lib/host';
 import { categoryAnchorId } from '#/lib/category-slug';
 import type {
@@ -66,6 +67,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
+  // Mobile-only: the cart lives in a bottom sheet that can be opened anytime
+  // while scrolling, instead of stacking below the menu. See `useBottomSheet`.
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const acceptedMethods = restaurant.acceptedPaymentMethods ?? ['ONLINE', 'IN_STORE'];
   const defaultPaymentMethod: PaymentMethod = acceptedMethods.includes('ONLINE')
@@ -127,6 +131,34 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         return prev.map((c) => (c.cartKey === key ? { ...c, qty: c.qty - 1 } : c));
       }
       return prev.filter((c) => c.cartKey !== key);
+    });
+  };
+
+  // Total quantity of a menu item across the cart. For plain items this is the
+  // single line's qty; for items with modifiers it sums every variation, which
+  // is what the badge on the "Add" button shows.
+  const qtyInCart = (menuItemId: string) =>
+    cart.reduce((sum, c) => (c.menuItemId === menuItemId ? sum + c.qty : sum), 0);
+
+  // Directly set the cart quantity for a plain (no-modifier) item — backs the
+  // − [n] + stepper. Modifier items never use this; they route through the modal.
+  const setPlainItemQty = (item: MenuItem, newQty: number) => {
+    const key = cartKey(item.id, []);
+    setCart((prev) => {
+      if (newQty <= 0) return prev.filter((c) => c.cartKey !== key);
+      const existing = prev.find((c) => c.cartKey === key);
+      if (existing) return prev.map((c) => (c.cartKey === key ? { ...c, qty: newQty } : c));
+      return [
+        ...prev,
+        {
+          cartKey: key,
+          menuItemId: item.id,
+          name: item.name,
+          unitPriceInCents: item.priceInCents,
+          qty: newQty,
+          modifiers: [],
+        },
+      ];
     });
   };
 
@@ -277,6 +309,11 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     };
   }, [session, loyaltyActive]);
 
+  // Layout breakpoint hook. Must be called unconditionally on every render —
+  // keep it above the `step.kind === 'done'` early return below, or React sees
+  // a different hook count once an order completes ("Rendered fewer hooks").
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+
   const visibleCategories = categories
     .filter((c) => isCategoryAvailableNow(c, restaurant.timezone, now))
     .filter((c) => c.isOrderable);
@@ -372,15 +409,27 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     );
   }
 
-  const useDropdownFilter = compact || visibleCategories.length > 6;
+  const cartCount = cart.reduce((sum, c) => sum + c.qty, 0);
+
+  // In compact mode (drawer) at phone widths, the cart moves out of the column
+  // and into a bottom sheet you can pop open anytime. Matches Tailwind's `md:`
+  // (768px) — the same width below which the drawer is full-screen. JS branch
+  // (not CSS `hidden`) so the checkout form + Stripe Elements mount only once.
+  // `isDesktop` is read from the hook hoisted above the early return.
+  const useBottomSheet = compact && !isDesktop;
+
   // Compact mode: drawer is full-screen on mobile (stack vertically) and ~768px
   // on desktop (side-by-side with a fixed-width cart column that won't get
   // squeezed by the unreliable `lg:` viewport breakpoint).
+  // No top padding on the scroll containers: a `sticky top-0` child is clamped
+  // to its container's content box, so any padding-top becomes a dead band the
+  // category bar can't cover (items scroll up and peek through). The bar's own
+  // `py-3` keeps the chips breathing under the drawer header.
   const containerClass = compact
-    ? 'grid gap-5 py-6 md:h-full md:min-h-0 md:gap-0 md:py-0 md:grid-cols-[1fr_18rem]'
+    ? 'grid gap-5 pb-6 md:h-full md:min-h-0 md:gap-0 md:py-0 md:grid-cols-[1fr_18rem]'
     : 'grid gap-8 py-10 lg:grid-cols-3';
   const itemsColClass = compact
-    ? 'min-w-0 md:min-h-0 md:overflow-y-auto md:py-6 md:pr-4'
+    ? 'min-w-0 md:min-h-0 md:overflow-y-auto md:pb-6 md:pr-4'
     : 'lg:col-span-2';
   const cartColClass = compact
     ? 'md:min-h-0 md:overflow-y-auto md:py-6 md:pl-4'
@@ -389,54 +438,206 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     ? 'rounded-lg border border-[var(--color-border)] bg-white p-5'
     : 'sticky top-20 rounded-lg border border-[var(--color-border)] bg-white p-5';
 
+  // The cart + checkout, rendered exactly once: in the side column on desktop,
+  // or inside the mobile bottom sheet. Single mount keeps Stripe Elements and
+  // the checkout form from being registered twice.
+  const cartPanel = (
+    <>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-lg font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Your Order</h2>
+        {isSignedIn ? (
+          <div className="flex items-center gap-3">
+            {loyaltyActive && loyaltyBalance !== null && (
+              <span className="text-xs font-semibold text-[var(--color-muted)]">
+                Balance: <span className="text-[var(--color-primary)]">{loyaltyBalance} pts</span>
+              </span>
+            )}
+            <button
+              onClick={() => void signOut()}
+              className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
+            >
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <a
+            href={buildPrimarySignInUrl()}
+            style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
+            className="rounded px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+          >
+            Sign in
+          </a>
+        )}
+      </div>
+      <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
+        Pickup at <strong className="text-[var(--color-primary)]">{restaurant.name}</strong>
+        {restaurant.address && <> — {restaurant.address}</>}
+      </p>
+      {!isSignedIn && pointsToEarn > 0 && (
+        <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
+          <a href={buildPrimarySignInUrl()} className="font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline">
+            Sign in
+          </a>{' '}
+          to earn{' '}
+          <strong className="text-[var(--color-primary)]">
+            {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
+          </strong>{' '}
+          on this order.
+        </p>
+      )}
+      {isSignedIn && pointsToEarn > 0 && (
+        <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
+          You'll earn{' '}
+          <strong className="text-[var(--color-primary)]">
+            {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
+          </strong>{' '}
+          on this order.
+        </p>
+      )}
+
+      {cart.length === 0 ? (
+        <p className="text-sm text-[var(--color-muted)]">Your cart is empty.</p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            {cart.map((item) => (
+              <div key={item.cartKey} className="text-sm">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-medium text-[var(--color-primary)]">{item.qty}x</span>{' '}
+                    <span className="text-[var(--color-primary)]">{item.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[var(--color-primary)]">{formatPrice(cartItemTotal(item))}</span>
+                    {step.kind === 'form' && (
+                      <button
+                        onClick={() => removeFromCart(item.cartKey)}
+                        className="text-gray-400 hover:text-red-500"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {item.modifiers.length > 0 && (
+                  <div className="mt-0.5 pl-6 text-xs text-[var(--color-muted)]">
+                    {item.modifiers.map((m) => (
+                      <div key={m.modifierId}>
+                        {m.name}
+                        {m.priceInCents > 0 && ` +${formatPrice(m.priceInCents)}`}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <CouponField
+            promoInput={promoInput}
+            appliedPromo={appliedPromo}
+            promoError={promoError}
+            validating={validatingPromo}
+            disabled={step.kind !== 'form'}
+            onChange={(v) => {
+              setPromoInput(v);
+              if (promoError) setPromoError(null);
+            }}
+            onApply={() => void applyPromo()}
+            onRemove={removePromo}
+          />
+
+          <TipSelector
+            tipInput={tipInput}
+            tipUnit={tipUnit}
+            tipCents={tipCents}
+            disabled={step.kind !== 'form'}
+            onInputChange={setTipInput}
+            onUnitChange={setTipUnit}
+          />
+
+          <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
+            <div className="flex justify-between text-[var(--color-muted)]">
+              <span>Subtotal</span>
+              <span>{formatPrice(subtotalCents)}</span>
+            </div>
+            {discountCents > 0 && appliedPromo && (
+              <div className="flex justify-between text-green-700">
+                <span>Promo ({appliedPromo.code})</span>
+                <span>–{formatPrice(discountCents)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-[var(--color-muted)]">
+              <span>Tax</span>
+              <span>{formatPrice(taxCents)}</span>
+            </div>
+            {tipCents > 0 && (
+              <div className="flex justify-between text-[var(--color-muted)]">
+                <span>Tip</span>
+                <span>{formatPrice(tipCents)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-semibold text-[var(--color-primary)]">
+              <span>Total</span>
+              <span>{formatPrice(totalCents)}</span>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            {step.kind === 'paying' ? (
+              <PaymentStep
+                clientSecret={step.clientSecret}
+                totalInCents={totalCents}
+                onSuccess={() => {
+                  setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn });
+                  setCart([]);
+                }}
+                onBack={() => setStep({ kind: 'form' })}
+              />
+            ) : (
+              <CheckoutForm
+                form={form}
+                acceptedMethods={acceptedMethods}
+                paymentMethod={paymentMethod}
+                submitting={submitting}
+                submitError={submitError}
+                totalCents={totalCents}
+                onSubmit={onSubmit}
+                isClosed={isClosed}
+                closedReason={isOpenStatus?.reason}
+                closedReopens={closedReopens}
+                restaurantName={restaurant.name}
+                theme={theme}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       <div className={containerClass}>
         <div className={itemsColClass}>
-          {visibleCategories.length > 1 && useDropdownFilter && (
-            <div className="mb-6 flex items-center gap-3">
-              <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                Browse
-              </label>
-              <select
-                value={activeCategory ?? ''}
-                onChange={(e) => setActiveCategory(e.target.value || null)}
-                className="flex-1 rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-primary)] focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]"
-              >
-                <option value="">All categories</option>
-                {visibleCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {visibleCategories.length > 1 && !useDropdownFilter && (
-            <div className="mb-6 flex flex-wrap gap-2">
-              <button
-                onClick={() => setActiveCategory(null)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                  !activeCategory
-                    ? 'bg-[var(--color-primary)] text-white'
-                    : 'border border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'
-                }`}
-              >
-                All
-              </button>
-              {visibleCategories.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setActiveCategory(cat.id)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                    activeCategory === cat.id
-                      ? 'bg-[var(--color-primary)] text-white'
-                      : 'border border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'
-                  }`}
-                >
-                  {cat.name}
+          {visibleCategories.length > 1 && (
+            // Skip/Uber-style category bar: chips that scroll horizontally and
+            // stay pinned to the top of the menu's scroll area while you browse.
+            <div className="sticky top-0 z-20 mb-6 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+              <div className="flex gap-2 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <button onClick={() => setActiveCategory(null)} className={categoryChipClass(!activeCategory)}>
+                  All
                 </button>
-              ))}
+                {visibleCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setActiveCategory(cat.id)}
+                    className={categoryChipClass(activeCategory === cat.id)}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -497,13 +698,35 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                             )}
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleAddItem(item)}
-                          disabled={isOutOfStock}
-                          className="mt-1 shrink-0 rounded border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {isOutOfStock ? 'Sold out' : 'Add'}
-                        </button>
+                        {item.modifierGroups.length > 0 ? (
+                          // Customizable item: one tap can become several distinct
+                          // cart lines, so a single stepper can't represent it.
+                          // Keep an Add button (opens the modal) with a qty badge —
+                          // the Uber Eats / SkipTheDishes pattern.
+                          <div className="relative mt-1 shrink-0">
+                            <button
+                              onClick={() => handleAddItem(item)}
+                              disabled={isOutOfStock}
+                              className="rounded border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {isOutOfStock ? 'Sold out' : 'Add'}
+                            </button>
+                            {qtyInCart(item.id) > 0 && (
+                              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-xs font-bold text-white">
+                                {qtyInCart(item.id)}
+                              </span>
+                            )}
+                          </div>
+                        ) : isOutOfStock ? (
+                          <span className="mt-1 shrink-0 rounded border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-muted)]">
+                            Sold out
+                          </span>
+                        ) : (
+                          <QuantityStepper
+                            qty={qtyInCart(item.id)}
+                            onChange={(n) => setPlainItemQty(item, n)}
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -513,181 +736,64 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           )}
         </div>
 
-        <div className={cartColClass}>
-          <div className={cartInnerClass}>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Your Order</h2>
-              {isSignedIn ? (
-                <div className="flex items-center gap-3">
-                  {loyaltyActive && loyaltyBalance !== null && (
-                    <span className="text-xs font-semibold text-[var(--color-muted)]">
-                      Balance: <span className="text-[var(--color-primary)]">{loyaltyBalance} pts</span>
-                    </span>
-                  )}
-                  <button
-                    onClick={() => void signOut()}
-                    className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline"
-                  >
-                    Sign out
-                  </button>
-                </div>
-              ) : (
-                <a
-                  href={buildPrimarySignInUrl()}
-                  style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
-                  className="rounded px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
-                >
-                  Sign in
-                </a>
-              )}
-            </div>
-            <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
-              Pickup at <strong className="text-[var(--color-primary)]">{restaurant.name}</strong>
-              {restaurant.address && <> — {restaurant.address}</>}
-            </p>
-            {!isSignedIn && pointsToEarn > 0 && (
-              <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
-                <a href={buildPrimarySignInUrl()} className="font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline">
-                  Sign in
-                </a>{' '}
-                to earn{' '}
-                <strong className="text-[var(--color-primary)]">
-                  {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
-                </strong>{' '}
-                on this order.
-              </p>
-            )}
-            {isSignedIn && pointsToEarn > 0 && (
-              <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
-                You'll earn{' '}
-                <strong className="text-[var(--color-primary)]">
-                  {pointsToEarn} point{pointsToEarn === 1 ? '' : 's'}
-                </strong>{' '}
-                on this order.
-              </p>
-            )}
-
-            {cart.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted)]">Your cart is empty.</p>
-            ) : (
-              <>
-                <div className="space-y-3">
-                  {cart.map((item) => (
-                    <div key={item.cartKey} className="text-sm">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-medium text-[var(--color-primary)]">{item.qty}x</span>{' '}
-                          <span className="text-[var(--color-primary)]">{item.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[var(--color-primary)]">{formatPrice(cartItemTotal(item))}</span>
-                          {step.kind === 'form' && (
-                            <button
-                              onClick={() => removeFromCart(item.cartKey)}
-                              className="text-gray-400 hover:text-red-500"
-                            >
-                              ×
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {item.modifiers.length > 0 && (
-                        <div className="mt-0.5 pl-6 text-xs text-[var(--color-muted)]">
-                          {item.modifiers.map((m) => (
-                            <div key={m.modifierId}>
-                              {m.name}
-                              {m.priceInCents > 0 && ` +${formatPrice(m.priceInCents)}`}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <CouponField
-                  promoInput={promoInput}
-                  appliedPromo={appliedPromo}
-                  promoError={promoError}
-                  validating={validatingPromo}
-                  disabled={step.kind !== 'form'}
-                  onChange={(v) => {
-                    setPromoInput(v);
-                    if (promoError) setPromoError(null);
-                  }}
-                  onApply={() => void applyPromo()}
-                  onRemove={removePromo}
-                />
-
-                <TipSelector
-                  tipInput={tipInput}
-                  tipUnit={tipUnit}
-                  tipCents={tipCents}
-                  disabled={step.kind !== 'form'}
-                  onInputChange={setTipInput}
-                  onUnitChange={setTipUnit}
-                />
-
-                <div className="mt-4 space-y-1 border-t border-[var(--color-border)] pt-3 text-sm">
-                  <div className="flex justify-between text-[var(--color-muted)]">
-                    <span>Subtotal</span>
-                    <span>{formatPrice(subtotalCents)}</span>
-                  </div>
-                  {discountCents > 0 && appliedPromo && (
-                    <div className="flex justify-between text-green-700">
-                      <span>Promo ({appliedPromo.code})</span>
-                      <span>–{formatPrice(discountCents)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-[var(--color-muted)]">
-                    <span>Tax</span>
-                    <span>{formatPrice(taxCents)}</span>
-                  </div>
-                  {tipCents > 0 && (
-                    <div className="flex justify-between text-[var(--color-muted)]">
-                      <span>Tip</span>
-                      <span>{formatPrice(tipCents)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-semibold text-[var(--color-primary)]">
-                    <span>Total</span>
-                    <span>{formatPrice(totalCents)}</span>
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  {step.kind === 'paying' ? (
-                    <PaymentStep
-                      clientSecret={step.clientSecret}
-                      totalInCents={totalCents}
-                      onSuccess={() => {
-                        setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn });
-                        setCart([]);
-                      }}
-                      onBack={() => setStep({ kind: 'form' })}
-                    />
-                  ) : (
-                    <CheckoutForm
-                      form={form}
-                      acceptedMethods={acceptedMethods}
-                      paymentMethod={paymentMethod}
-                      submitting={submitting}
-                      submitError={submitError}
-                      totalCents={totalCents}
-                      onSubmit={onSubmit}
-                      isClosed={isClosed}
-                      closedReason={isOpenStatus?.reason}
-                      closedReopens={closedReopens}
-                      restaurantName={restaurant.name}
-                      theme={theme}
-                    />
-                  )}
-                </div>
-              </>
-            )}
+        {!useBottomSheet && (
+          <div className={cartColClass}>
+            <div className={cartInnerClass}>{cartPanel}</div>
           </div>
-        </div>
+        )}
       </div>
+
+      {useBottomSheet && (
+        <>
+          {/* Sticky bar — always reachable while scrolling. Tap to open the sheet. */}
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="sticky bottom-0 z-10 -mx-5 mt-2 flex items-center justify-between border-t border-[var(--color-border)] bg-white px-5 py-3.5 text-left shadow-[0_-2px_12px_rgba(0,0,0,0.08)]"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-primary)]">
+              <CartGlyph />
+              {cartCount > 0 ? `${cartCount} item${cartCount === 1 ? '' : 's'}` : 'Your order'}
+            </span>
+            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-primary)]">
+              {cartCount > 0 && formatPrice(totalCents)}
+              <span aria-hidden className="text-[var(--color-muted)]">▲</span>
+            </span>
+          </button>
+
+          {/* Bottom sheet — the cart + checkout slide up over the menu. */}
+          <div
+            aria-hidden={!sheetOpen}
+            className={`fixed inset-0 z-[60] ${sheetOpen ? '' : 'pointer-events-none'}`}
+          >
+            <div
+              onClick={() => setSheetOpen(false)}
+              className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${
+                sheetOpen ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+            <div
+              role="dialog"
+              aria-label="Your order"
+              className={`absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-2xl bg-white shadow-xl transition-transform duration-300 ease-out ${
+                sheetOpen ? 'translate-y-0' : 'translate-y-full'
+              }`}
+            >
+              <div className="relative flex items-center justify-end border-b border-[var(--color-border)] px-3 py-2.5">
+                <span aria-hidden className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-[var(--color-border)]" />
+                <button
+                  onClick={() => setSheetOpen(false)}
+                  aria-label="Close order"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
+                >
+                  <span className="text-xl leading-none">×</span>
+                </button>
+              </div>
+              <div className="overflow-y-auto px-5 py-4">{cartPanel}</div>
+            </div>
+          </div>
+        </>
+      )}
 
       {modifierItem && (
         <ModifierModal
@@ -701,6 +807,70 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         />
       )}
     </>
+  );
+}
+
+interface QuantityStepperProps {
+  qty: number;
+  onChange: (qty: number) => void;
+}
+
+/** − [n] + control. The number is editable so a quantity can be typed directly. */
+function QuantityStepper({ qty, onChange }: QuantityStepperProps) {
+  const stepBtn =
+    'flex h-9 w-9 items-center justify-center text-lg font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-surface)] disabled:cursor-not-allowed disabled:opacity-30';
+  return (
+    <div className="mt-1 inline-flex shrink-0 items-center rounded border border-[var(--color-border)] bg-white">
+      <button
+        type="button"
+        aria-label="Decrease quantity"
+        disabled={qty <= 0}
+        onClick={() => onChange(qty - 1)}
+        className={stepBtn}
+      >
+        −
+      </button>
+      <input
+        type="number"
+        min={0}
+        inputMode="numeric"
+        aria-label="Quantity"
+        value={qty}
+        onChange={(e) => {
+          const n = parseInt(e.target.value, 10);
+          onChange(Number.isFinite(n) && n > 0 ? n : 0);
+        }}
+        className="w-9 border-x border-[var(--color-border)] py-1.5 text-center text-sm font-semibold text-[var(--color-primary)] focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        aria-label="Increase quantity"
+        onClick={() => onChange(qty + 1)}
+        className={stepBtn}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+/** Pill styling for the sticky horizontal category bar. */
+function categoryChipClass(active: boolean) {
+  return `shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition ${
+    active
+      ? 'bg-[var(--color-primary)] text-white'
+      : 'border border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'
+  }`;
+}
+
+/** Small cart pictogram for the mobile bar — no icon dependency. */
+function CartGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="9" cy="21" r="1" />
+      <circle cx="20" cy="21" r="1" />
+      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+    </svg>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { StorefrontTheme, Restaurant } from '#/lib/api'
+import { formatOperatingHours } from '#/lib/formatHours'
 import { sectionPadding, headingFontFamily, typographyClass } from './theme-utils'
 
 interface HoursSectionProps {
@@ -9,6 +10,9 @@ interface HoursSectionProps {
 
 export function HoursSection({ props, theme, restaurant }: HoursSectionProps) {
   const heading = (props.heading as string) || 'Hours & Location'
+  // Live from the restaurant's weekly OperatingHour rows — same source the
+  // open/closed logic reads, so the display can't drift from reality.
+  const hoursRows = formatOperatingHours(restaurant.operatingHours ?? [])
 
   return (
     <section className={sectionPadding(theme)} style={{ backgroundColor: theme?.backgroundColor }}>
@@ -22,6 +26,22 @@ export function HoursSection({ props, theme, restaurant }: HoursSectionProps) {
         >
           {heading}
         </h2>
+
+        {hoursRows.length > 0 && (
+          <dl
+            className="mx-auto mb-8 flex max-w-xs flex-col gap-1"
+            style={{ color: theme?.textColor ?? '#4A4A4A' }}
+          >
+            {hoursRows.map((row) => (
+              <div key={row.label} className="flex items-baseline justify-between gap-6">
+                <dt className="font-medium" style={{ color: theme?.primaryColor }}>
+                  {row.label}
+                </dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         <div className="space-y-2" style={{ color: theme?.textColor ?? '#4A4A4A' }}>
           <p className={`${typographyClass('subtitle', theme)} font-medium`} style={{ color: theme?.primaryColor }}>

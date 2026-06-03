@@ -57,6 +57,26 @@ export type DeliveryOffsetMode = 'PASSTHROUGH' | 'ABSORB_ALL' | 'FIXED_OFFSET' |
 
 export type PaymentMethod = 'ONLINE' | 'IN_STORE';
 
+export type DayOfWeek =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
+
+/** One weekly recurring open window. Times are "HH:MM" 24h, restaurant-local. */
+export interface OperatingHour {
+  id: string;
+  dayOfWeek: DayOfWeek;
+  openTime: string;
+  closeTime: string;
+  isDelivery: boolean;
+  isPickup: boolean;
+  isDineIn: boolean;
+}
+
 export interface Restaurant {
   id: string;
   name: string;
@@ -79,6 +99,9 @@ export interface Restaurant {
   taxRatePercent?: number;
   acceptsReservations: boolean;
   defaultTurnTimeMinutes: number;
+  /** Weekly hours, restaurant-local. Drives the storefront Hours section so it
+   * never drifts from the open/closed logic. Absent on non-storefront reads. */
+  operatingHours?: OperatingHour[];
   organization?: {
     id: string;
     brandProfile?: Record<string, unknown>;
@@ -617,6 +640,12 @@ export interface AvailabilityResult {
   closed: boolean;
 }
 
+export interface ReservationBucket {
+  label: string;
+  minPartySize: number;
+  maxPartySize: number;
+}
+
 export interface BookReservationInput {
   partySize: number;
   reservedAt: string;
@@ -633,6 +662,13 @@ export interface Reservation {
   customerName: string;
   durationMinutes: number;
   status: string;
+}
+
+export async function fetchReservationBuckets(slug: string): Promise<ReservationBucket[]> {
+  const res = await fetch(`${API_URL}/v1/storefront/${slug}/reservation-buckets`);
+  if (!res.ok) throw new Error('Failed to load party sizes');
+  const body = (await res.json()) as { buckets: ReservationBucket[] };
+  return body.buckets;
 }
 
 export async function fetchAvailability(

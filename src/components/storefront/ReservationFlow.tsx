@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { format, addDays, parseISO } from 'date-fns';
 import {
   fetchAvailability,
+  fetchReservationBuckets,
   bookReservation,
   type AvailabilitySlot,
   type Reservation,
@@ -95,9 +96,46 @@ function PickStep({
   setDate: (d: string) => void;
   onPick: (slotIso: string) => void;
 }) {
+  // The party sizes the restaurant actually takes — the union of its enabled
+  // reservation buckets. The picker must only offer these; anything outside a
+  // bucket has no table and would always come back unsupported.
+  const { data: buckets } = useQuery({
+    queryKey: ['reservation-buckets', slug],
+    queryFn: () => fetchReservationBuckets(slug),
+  });
+
+  const partySizes = useMemo(() => {
+    if (!buckets) return [];
+    const sizes = new Set<number>();
+    for (const b of buckets) {
+      for (let n = b.minPartySize; n <= b.maxPartySize; n++) sizes.add(n);
+    }
+    return [...sizes].sort((a, b) => a - b);
+  }, [buckets]);
+
+  // Once buckets load, snap the selection onto a valid size — the default of 2
+  // (or a stale pick) may not be one the restaurant offers.
+  useEffect(() => {
+    if (partySizes.length > 0 && !partySizes.includes(partySize)) {
+      setPartySize(partySizes[0]);
+    }
+  }, [partySizes, partySize, setPartySize]);
+
+  const partySizeReady = partySizes.includes(partySize);
+
+  // Explain the floor only when the restaurant doesn't take the smallest
+  // parties — otherwise the dropdown silently starting at, say, 4 reads as a
+  // bug and nudges a couple into booking a "4" they can't fill.
+  const minParty = partySizes[0];
+  const partyFloorNote =
+    partySizes.length > 0 && minParty > 1
+      ? `Reservations are for parties of ${minParty} or more — for smaller groups, please contact us.`
+      : null;
+
   const { data: availability, isFetching } = useQuery({
     queryKey: ['availability', slug, date, partySize],
     queryFn: () => fetchAvailability(slug, date, partySize),
+    enabled: partySizeReady,
   });
 
   return (
@@ -106,11 +144,13 @@ function PickStep({
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-[var(--color-muted)]">Party size</span>
           <select
-            value={partySize}
+            value={partySizeReady ? partySize : ''}
             onChange={(e) => setPartySize(Number(e.target.value))}
-            className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
+            disabled={partySizes.length === 0}
+            className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm disabled:opacity-50"
           >
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+            {partySizes.length === 0 && <option value="">—</option>}
+            {partySizes.map((n) => (
               <option key={n} value={n}>
                 {n} {n === 1 ? 'guest' : 'guests'}
               </option>
@@ -129,7 +169,17 @@ function PickStep({
         </label>
       </div>
 
-      <SlotGrid availability={availability} isFetching={isFetching} onPick={onPick} />
+      {partyFloorNote && (
+        <p className="-mt-2 text-xs text-[var(--color-muted)]">{partyFloorNote}</p>
+      )}
+
+      {buckets && partySizes.length === 0 ? (
+        <p className="py-8 text-center text-sm text-[var(--color-muted)]">
+          Online reservations aren't available right now. Please call us to book.
+        </p>
+      ) : (
+        <SlotGrid availability={availability} isFetching={isFetching} onPick={onPick} />
+      )}
     </div>
   );
 }

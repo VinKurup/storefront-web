@@ -7,9 +7,10 @@ import {
   cartKey,
   cartItemTotal,
   fetchShopperLoyalty,
+  fetchShopperProfile,
   validateCoupon,
 } from '#/lib/api';
-import type { CouponQuoteResponse } from '#/lib/api';
+import type { CouponQuoteResponse, ShopperProfile } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
 import { useMediaQuery } from '#/lib/useMediaQuery';
 import { buildPrimarySignInUrl } from '#/lib/host';
@@ -90,10 +91,32 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   const paymentMethod = form.watch('paymentMethod');
 
-  // Profile pre-fill from Clerk used to live here. With the bridge architecture
-  // the tenant page can't read the user's Clerk profile directly — it would
-  // need a separate /v1/shopper/me round-trip. Leave the form blank for now;
-  // the backend still links the order to the signed-in shopper via the cookie.
+  // The signed-in shopper's Clerk profile (bridge-authed). Drives the "Signed
+  // in as …" identity in the cart header and pre-fills checkout. Null = not
+  // signed in or fetch failed. Pre-fill only touches fields the shopper hasn't
+  // edited, so it never clobbers manual input.
+  const [shopperProfile, setShopperProfile] = useState<ShopperProfile | null>(null);
+  useEffect(() => {
+    if (!session) {
+      setShopperProfile(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchShopperProfile().then((profile) => {
+      if (cancelled || !profile) return;
+      setShopperProfile(profile);
+      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
+      if (fullName && !form.getValues('customerName')) {
+        form.setValue('customerName', fullName);
+      }
+      if (profile.email && !form.getValues('customerEmail')) {
+        form.setValue('customerEmail', profile.email);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, form]);
 
   const handleAddItem = (item: MenuItem) => {
     if (item.modifierGroups.length > 0) {
@@ -486,6 +509,15 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           </a>
         )}
       </div>
+      {isSignedIn && (shopperProfile?.email || shopperProfile?.firstName) && (
+        <p className="mb-3 text-xs text-[var(--color-muted)]">
+          Signed in as{' '}
+          <strong className="text-[var(--color-primary)]">
+            {shopperProfile.email ??
+              [shopperProfile.firstName, shopperProfile.lastName].filter(Boolean).join(' ')}
+          </strong>
+        </p>
+      )}
       <p className="mb-4 rounded bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-muted)]">
         Pickup at <strong className="text-[var(--color-primary)]">{restaurant.name}</strong>
         {restaurant.address && <> — {restaurant.address}</>}

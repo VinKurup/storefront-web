@@ -576,14 +576,36 @@ export interface ShopperLoyaltyRow {
 }
 
 /**
- * Fetch the signed-in shopper's loyalty balances across every restaurant they
- * have a Customer record at. Storefront filters to the current org client-side.
- * Returns null on auth/transport failure (caller treats absence as "unknown").
+ * Fetch the signed-in shopper's loyalty balance at the current storefront's
+ * org. Bridge-authed (cookie) — the bearer-authed `/v1/shopper/loyalty` route
+ * is for primary-host callers and 401s against the storefront's cookie session.
+ * Returns 0 or 1 rows scoped to this org; the caller still filters by
+ * organizationId. Returns null on auth/transport failure (caller treats
+ * absence as "unknown").
  */
 export async function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null> {
-  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty`);
+  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty-balance`);
   if (!res.ok) return null;
   return (await res.json()) as ShopperLoyaltyRow[];
+}
+
+export interface ShopperProfile {
+  id: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  imageUrl: string | null;
+}
+
+/**
+ * The signed-in shopper's Clerk profile (bridge-authed). Lets the storefront
+ * show who's signed in and pre-fill checkout. Returns null on auth/transport
+ * failure (caller leaves identity hidden / form blank).
+ */
+export async function fetchShopperProfile(): Promise<ShopperProfile | null> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/profile`);
+  if (!res.ok) return null;
+  return (await res.json()) as ShopperProfile;
 }
 
 // ─── Marketing opt-in (bridge-authed) ──────────────────────────────────────

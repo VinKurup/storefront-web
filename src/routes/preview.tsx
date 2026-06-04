@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryOptions } from '@tanstack/react-query';
 import { fetchStorefrontPreview } from '#/lib/api';
 import { StorefrontView } from '#/components/storefront/StorefrontView';
+import { useLivePreview } from '#/lib/preview-bridge';
 
 const previewQuery = (token: string) =>
   queryOptions({
@@ -38,5 +39,6 @@ export const Route = createFileRoute('/preview')({
 function PreviewPage() {
   const { token } = Route.useSearch();
   const { data } = useSuspenseQuery(previewQuery(token));
-  return <StorefrontView data={data} previewMode />;
+  const live = useLivePreview(data);
+  return <StorefrontView data={live} previewMode />;
 }

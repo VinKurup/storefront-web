@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { SignIn, useAuth, useClerk } from '@clerk/react';
+import { SignIn, useAuth, useClerk, useUser } from '@clerk/react';
 import { mintBridgeHandoff } from '#/lib/api';
 import { getPrimaryHost, isPrimaryHost } from '#/lib/host';
 
@@ -14,11 +14,11 @@ interface SearchParams {
  * redirects here, the shopper authenticates with Clerk, and we mint a
  * handoff token + redirect back to `return_to` with `#token=...` in the URL.
  *
- * If the shopper is *already* signed in when they hit this route, we skip
- * the Clerk form entirely and run the handoff immediately. Otherwise Clerk's
- * <SignIn> component would detect the existing session and auto-redirect to
- * its configured application home (the primary root), bypassing our handoff
- * and stranding the shopper on the auth domain.
+ * If the shopper is *already* signed in when they hit this route, we don't
+ * render the Clerk <SignIn> component (it would detect the existing session
+ * and auto-redirect to its application home, bypassing our handoff). Instead
+ * we show a small chooser — Continue as {them}, or "Use a different account"
+ * (Clerk signOut → the <SignIn> form renders so they can pick another email/SSO).
  */
 export const Route = createFileRoute('/sign-in')({
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
@@ -110,56 +110,80 @@ function HandoffOnSignIn({ returnTo }: { returnTo: string | undefined }) {
 }
 
 /**
- * Shown when the shopper is already signed in. If we have a return_to, fire
- * the handoff and redirect. If not (someone hit /sign-in directly with no
- * tenant context), show a minimal sign-out option — the only reason to be
- * here without a return_to is to manage the Clerk session itself.
+ * Shown when the shopper is already signed in. With a return_to (the normal
+ * tenant flow), we offer a choice instead of auto-continuing: Continue as the
+ * current account, or "Use a different account" — which signs out of Clerk so
+ * the <SignIn> form renders and they can pick a different email/SSO. Without a
+ * return_to (someone hit /sign-in directly), just expose session management.
  */
 function AlreadySignedIn({ returnTo }: { returnTo: string | undefined }) {
   const { getToken } = useAuth();
   const { signOut } = useClerk();
+  const { user } = useUser();
+  const [continuing, setContinuing] = useState(false);
 
-  useEffect(() => {
+  const email = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? null;
+
+  const handoff = useCallback(async () => {
     if (!returnTo) return;
-
-    let cancelled = false;
-    async function handoff() {
-      try {
-        const tenantOrigin = new URL(returnTo!).origin;
-        const clerkToken = await getToken();
-        if (!clerkToken) return;
-        const { token } = await mintBridgeHandoff(clerkToken, tenantOrigin);
-        if (cancelled) return;
-        const target = new URL(returnTo!);
-        target.hash = `token=${token}`;
-        window.location.replace(target.toString());
-      } catch (err) {
-        console.error('Bridge handoff failed:', err);
+    setContinuing(true);
+    try {
+      const tenantOrigin = new URL(returnTo).origin;
+      const clerkToken = await getToken();
+      if (!clerkToken) {
+        setContinuing(false);
+        return;
       }
+      const { token } = await mintBridgeHandoff(clerkToken, tenantOrigin);
+      // Fragment, not query string — keeps the token out of the Referer header.
+      const target = new URL(returnTo);
+      target.hash = `token=${token}`;
+      window.location.replace(target.toString());
+    } catch (err) {
+      console.error('Bridge handoff failed:', err);
+      setContinuing(false);
     }
-
-    void handoff();
-    return () => {
-      cancelled = true;
-    };
   }, [returnTo, getToken]);
 
-  if (returnTo) {
+  // No tenant context — only reason to be here is to manage the Clerk session.
+  if (!returnTo) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-md items-center justify-center p-6 text-sm text-[var(--color-muted)]">
-        Signing you in…
+      <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-sm text-[var(--color-muted)]">You're signed in. Visit a restaurant's site to order.</p>
+        <button
+          onClick={() => void signOut()}
+          className="rounded border border-[var(--color-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface)]"
+        >
+          Sign out
+        </button>
       </div>
     );
   }
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-sm text-[var(--color-muted)]">You're signed in. Visit a restaurant's site to order.</p>
+      <p className="text-sm text-[var(--color-muted)]">
+        {email ? (
+          <>
+            Signed in as <span className="font-semibold text-[var(--color-primary)]">{email}</span>
+          </>
+        ) : (
+          "You're already signed in."
+        )}
+      </p>
+      <button
+        onClick={() => void handoff()}
+        disabled={continuing}
+        className="w-full rounded bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+      >
+        {continuing ? 'Continuing…' : 'Continue'}
+      </button>
       <button
         onClick={() => void signOut()}
-        className="rounded border border-[var(--color-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface)]"
+        disabled={continuing}
+        className="text-xs font-semibold text-[var(--color-primary)] underline-offset-2 hover:underline disabled:opacity-60"
       >
-        Sign out
+        Use a different account
       </button>
     </div>
   );

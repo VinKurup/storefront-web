@@ -526,21 +526,13 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             </button>
           </div>
         ) : (
-          <div className="flex flex-col items-end gap-1">
-            <a
-              href={buildPrimarySignInUrl()}
-              style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
-              className="rounded px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
-            >
-              Sign in
-            </a>
-            <a
-              href={buildPrimarySignInUrl(window.location.href, { switchAccount: true })}
-              className="text-[10px] font-medium text-[var(--color-muted)] underline-offset-2 hover:underline"
-            >
-              Use a different account
-            </a>
-          </div>
+          <a
+            href={buildPrimarySignInUrl()}
+            style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
+            className="rounded px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+          >
+            Sign in
+          </a>
         )}
       </div>
       {isSignedIn && (shopperProfile?.email || shopperProfile?.firstName) && (

@@ -41,17 +41,8 @@ export function getCurrentOrigin(): string {
   return window.location.origin;
 }
 
-/**
- * Build the primary sign-in URL with a return-to back to the current page.
- * Pass `{ switchAccount: true }` to force an account switch — the sign-in route
- * signs out of the existing Clerk session first so the shopper can choose a
- * different email/SSO instead of auto-continuing.
- */
-export function buildPrimarySignInUrl(
-  returnTo: string = window.location.href,
-  opts?: { switchAccount?: boolean },
-): string {
+/** Build the primary sign-in URL with a return-to back to the current page. */
+export function buildPrimarySignInUrl(returnTo: string = window.location.href): string {
   const scheme = window.location.protocol;
-  const base = `${scheme}//${getPrimaryHost()}/sign-in?return_to=${encodeURIComponent(returnTo)}`;
-  return opts?.switchAccount ? `${base}&switch=1` : base;
+  return `${scheme}//${getPrimaryHost()}/sign-in?return_to=${encodeURIComponent(returnTo)}`;
 }

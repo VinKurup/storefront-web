@@ -6,31 +6,29 @@ import { getPrimaryHost, isPrimaryHost } from '#/lib/host';
 
 interface SearchParams {
   return_to?: string;
-  switch?: boolean;
 }
 
 /**
  * Sign-in route. Only rendered when the page is loaded on the primary host
  * (e.g. customer.runyourtable.com). On tenant hosts, a click on "Sign in"
- * redirects here, the shopper authenticates with Clerk, and we mint a handoff
- * token + redirect back to `return_to` with `#token=...` in the URL.
+ * redirects here, the shopper authenticates with Clerk, and we mint a
+ * handoff token + redirect back to `return_to` with `#token=...` in the URL.
  *
- * Already-signed-in shoppers complete the handoff immediately (this is also the
- * completion step after a fresh Clerk login — Clerk reloads this route with the
- * session active). The `switch` flag (from a "Use a different account" link)
- * signs out of Clerk first so the <SignIn> form renders and they can pick a
- * different email/SSO; the flag is then stripped so re-auth doesn't loop.
+ * If the shopper is *already* signed in when they hit this route, we skip
+ * the Clerk form entirely and run the handoff immediately. Otherwise Clerk's
+ * <SignIn> component would detect the existing session and auto-redirect to
+ * its configured application home (the primary root), bypassing our handoff
+ * and stranding the shopper on the auth domain.
  */
 export const Route = createFileRoute('/sign-in')({
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     return_to: typeof search.return_to === 'string' ? search.return_to : undefined,
-    switch: search.switch === '1' || search.switch === 'true' || search.switch === true ? true : undefined,
   }),
   component: SignInPage,
 });
 
 function SignInPage() {
-  const { return_to, switch: wantsSwitch } = Route.useSearch();
+  const { return_to } = Route.useSearch();
   const { isLoaded, isSignedIn } = useAuth();
 
   // Defensive: if someone hits /sign-in on a tenant host (shouldn't happen
@@ -52,13 +50,7 @@ function SignInPage() {
     );
   }
 
-  // Explicit "use a different account": sign out of Clerk first, then fall
-  // through to the <SignIn> form (with ?switch stripped to avoid a loop).
-  if (isSignedIn && wantsSwitch) {
-    return <SwitchAccount />;
-  }
-
-  // Already signed in: complete the handoff back to the tenant. Don't render
+  // Already signed in: hand off back to the tenant immediately. Don't render
   // the Clerk <SignIn> component — it would see the live session and auto-
   // redirect to its application home, bypassing our handoff.
   if (isSignedIn) {
@@ -70,7 +62,8 @@ function SignInPage() {
       <SignIn
         routing="hash"
         // Force Clerk back to THIS page after auth (overriding any redirect_url
-        // and Clerk's default app-home redirect) so the handoff can run.
+        // and Clerk's default app-home redirect) so HandoffOnSignIn can mint the
+        // bridge token. Renamed from afterSignInUrl/afterSignUpUrl in Clerk v6.
         forceRedirectUrl={window.location.href}
         signUpForceRedirectUrl={window.location.href}
       />
@@ -117,43 +110,9 @@ function HandoffOnSignIn({ returnTo }: { returnTo: string | undefined }) {
 }
 
 /**
- * "Use a different account": sign out of the current Clerk session, then reload
- * this route with `?switch` removed so the <SignIn> form renders and the shopper
- * can pick a different email/SSO. Stripping the flag prevents a sign-out loop
- * after they re-authenticate (the post-login redirect lands on a clean URL,
- * which flows through the normal handoff).
- */
-function SwitchAccount() {
-  const { signOut } = useClerk();
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        await signOut();
-      } finally {
-        if (cancelled) return;
-        const url = new URL(window.location.href);
-        url.searchParams.delete('switch');
-        window.location.replace(url.toString());
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [signOut]);
-
-  return (
-    <div className="mx-auto flex min-h-screen max-w-md items-center justify-center p-6 text-sm text-[var(--color-muted)]">
-      Switching account…
-    </div>
-  );
-}
-
-/**
- * Shown when the shopper is already signed in. With a return_to (the normal
- * tenant flow), fire the handoff and redirect back. Without one (someone hit
- * /sign-in directly), show a minimal sign-out option — the only reason to be
+ * Shown when the shopper is already signed in. If we have a return_to, fire
+ * the handoff and redirect. If not (someone hit /sign-in directly with no
+ * tenant context), show a minimal sign-out option — the only reason to be
  * here without a return_to is to manage the Clerk session itself.
  */
 function AlreadySignedIn({ returnTo }: { returnTo: string | undefined }) {

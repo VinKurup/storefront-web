@@ -414,6 +414,8 @@ export interface CheckoutRequest {
   notes?: string;
   /** Server validates + recomputes the discount. Client value is ignored. */
   couponCode?: string;
+  /** Loyalty reward to redeem; server validates points and applies the discount. */
+  loyaltyRewardId?: string;
   /** Customer checked the "email me deals" box on the checkout form. */
   marketingOptIn?: boolean;
 }
@@ -587,6 +589,30 @@ export async function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null>
   const res = await apiFetch(`${API_URL}/v1/shopper/loyalty-balance`);
   if (!res.ok) return null;
   return (await res.json()) as ShopperLoyaltyRow[];
+}
+
+export interface RedeemableReward {
+  id: string;
+  name: string;
+  pointCost: number;
+  menuItemId: string;
+  affordable: boolean;
+}
+
+export interface RedeemableRewardsResponse {
+  loyaltyPoints: number;
+  rewards: RedeemableReward[];
+}
+
+/**
+ * Redeemable loyalty rewards for the signed-in shopper at this storefront's org,
+ * with balance + affordability per reward. Bridge-authed. Null on failure / not
+ * signed in — the caller treats that as "no rewards to show".
+ */
+export async function fetchShopperLoyaltyRewards(): Promise<RedeemableRewardsResponse | null> {
+  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty-rewards`);
+  if (!res.ok) return null;
+  return (await res.json()) as RedeemableRewardsResponse;
 }
 
 export interface ShopperProfile {

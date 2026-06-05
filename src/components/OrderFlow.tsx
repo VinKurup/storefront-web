@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -68,6 +68,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   const [step, setStep] = useState<CheckoutStep>({ kind: 'form' });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const clientRequestIdRef = useRef<string | null>(null);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
   // Mobile-only: the cart lives in a bottom sheet that can be opened anytime
   // while scrolling, instead of stacking below the menu. See `useBottomSheet`.
@@ -389,6 +390,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     if (cart.length === 0) return;
     setSubmitting(true);
     setSubmitError(null);
+    if (!clientRequestIdRef.current) clientRequestIdRef.current = crypto.randomUUID();
 
     try {
       const result = await checkout({
@@ -399,6 +401,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         customerEmail: values.customerEmail,
         customerPhone: values.customerPhone,
         marketingOptIn: values.marketingOptIn,
+        clientRequestId: clientRequestIdRef.current,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           name: c.name,
@@ -418,6 +421,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         couponCode: appliedPromo?.code,
         loyaltyRewardId: appliedReward?.id,
       });
+      clientRequestIdRef.current = null; // next checkout attempt gets a fresh id
 
       if (result.paymentMethod === 'IN_STORE') {
         setStep({ kind: 'done', paymentMethod: 'IN_STORE', pointsToEarn });

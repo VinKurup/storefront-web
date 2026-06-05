@@ -8,9 +8,10 @@ import {
   cartItemTotal,
   fetchShopperLoyalty,
   fetchShopperProfile,
+  fetchShopperLoyaltyRewards,
   validateCoupon,
 } from '#/lib/api';
-import type { CouponQuoteResponse, ShopperProfile } from '#/lib/api';
+import type { CouponQuoteResponse, ShopperProfile, RedeemableReward } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
 import { useMediaQuery } from '#/lib/useMediaQuery';
 import { buildPrimarySignInUrl } from '#/lib/host';
@@ -336,6 +337,29 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     };
   }, [session, loyaltyActive]);
 
+  const [availableRewards, setAvailableRewards] = useState<RedeemableReward[]>([]);
+  const [appliedReward, setAppliedReward] = useState<RedeemableReward | null>(null);
+
+  useEffect(() => {
+    if (!session || !loyaltyActive) {
+      setAvailableRewards([]);
+      setAppliedReward(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchShopperLoyaltyRewards().then((data) => {
+      if (cancelled || !data) return;
+      setAvailableRewards(data.rewards);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, loyaltyActive]);
+
+  useEffect(() => {
+    if (subtotalCents <= 0 && appliedReward) setAppliedReward(null);
+  }, [subtotalCents, appliedReward]);
+
   // Layout breakpoint hook. Must be called unconditionally on every render —
   // keep it above the `step.kind === 'done'` early return below, or React sees
   // a different hook count once an order completes ("Rendered fewer hooks").
@@ -392,11 +416,13 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         tipInCents: tipCents,
         totalInCents: totalCents,
         couponCode: appliedPromo?.code,
+        loyaltyRewardId: appliedReward?.id,
       });
 
       if (result.paymentMethod === 'IN_STORE') {
         setStep({ kind: 'done', paymentMethod: 'IN_STORE', pointsToEarn });
         setCart([]);
+        setAppliedReward(null);
       } else {
         setStep({
           kind: 'paying',
@@ -596,6 +622,17 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             onRemove={removePromo}
           />
 
+          {isSignedIn && loyaltyActive && subtotalCents > 0 && (
+            <RewardPicker
+              rewards={availableRewards}
+              applied={appliedReward}
+              balance={loyaltyBalance}
+              disabled={step.kind !== 'form'}
+              onApply={(r) => setAppliedReward(r)}
+              onRemove={() => setAppliedReward(null)}
+            />
+          )}
+
           {showTip && (
             <TipSelector
               tipInput={tipInput}
@@ -616,6 +653,12 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
               <div className="flex justify-between text-green-700">
                 <span>Promo ({appliedPromo.code})</span>
                 <span>–{formatPrice(discountCents)}</span>
+              </div>
+            )}
+            {appliedReward && (
+              <div className="flex justify-between text-green-700">
+                <span>Reward (Free {appliedReward.name})</span>
+                <span>$0.00</span>
               </div>
             )}
             <div className="flex justify-between text-[var(--color-muted)]">
@@ -642,6 +685,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 onSuccess={() => {
                   setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn });
                   setCart([]);
+                  setAppliedReward(null);
                 }}
                 onBack={() => setStep({ kind: 'form' })}
               />
@@ -1120,6 +1164,66 @@ function TipSelector({ tipInput, tipUnit, tipCents, disabled, onInputChange, onU
           </button>
         </div>
         {tipCents > 0 && <span className="text-xs text-[var(--color-muted)]">{formatPrice(tipCents)} tip</span>}
+      </div>
+    </div>
+  );
+}
+
+function RewardPicker({
+  rewards,
+  applied,
+  balance,
+  disabled,
+  onApply,
+  onRemove,
+}: {
+  rewards: RedeemableReward[];
+  applied: RedeemableReward | null;
+  balance: number | null;
+  disabled: boolean;
+  onApply: (r: RedeemableReward) => void;
+  onRemove: () => void;
+}) {
+  if (applied) {
+    return (
+      <div className="mt-4 flex items-center justify-between rounded border border-green-200 bg-green-50 px-3 py-2 text-sm">
+        <div>
+          <span className="font-semibold text-green-800">Redeemed</span>
+          <span className="ml-2 text-green-700">Free {applied.name} · {applied.pointCost} pts</span>
+        </div>
+        {!disabled && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs font-semibold text-green-800 underline-offset-2 hover:underline"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const affordable = rewards.filter((r) => r.affordable);
+  if (affordable.length === 0) return null;
+
+  return (
+    <div className="mt-4">
+      <p className="mb-1 text-xs font-semibold text-[var(--color-muted)]">
+        Redeem a reward{balance !== null ? ` (${balance} pts)` : ''}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {affordable.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            disabled={disabled}
+            onClick={() => onApply(r)}
+            className="rounded border border-[var(--color-border)] px-3 py-1.5 text-sm text-[var(--color-primary)] transition hover:bg-[var(--color-surface)] disabled:opacity-50"
+          >
+            Free {r.name} · {r.pointCost} pts
+          </button>
+        ))}
       </div>
     </div>
   );

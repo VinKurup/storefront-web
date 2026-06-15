@@ -14,6 +14,7 @@ import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as UploadTokenRouteImport } from './routes/upload.$token'
 
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
@@ -40,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UploadTokenRoute = UploadTokenRouteImport.update({
+  id: '/upload/$token',
+  path: '/upload/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
+  '/upload/$token': typeof UploadTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
+  '/upload/$token': typeof UploadTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,27 @@ export interface FileRoutesById {
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
   '/sign-in': typeof SignInRoute
+  '/upload/$token': typeof UploadTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/book' | '/menu' | '/preview' | '/sign-in'
+  fullPaths:
+    | '/'
+    | '/book'
+    | '/menu'
+    | '/preview'
+    | '/sign-in'
+    | '/upload/$token'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/book' | '/menu' | '/preview' | '/sign-in'
-  id: '__root__' | '/' | '/book' | '/menu' | '/preview' | '/sign-in'
+  to: '/' | '/book' | '/menu' | '/preview' | '/sign-in' | '/upload/$token'
+  id:
+    | '__root__'
+    | '/'
+    | '/book'
+    | '/menu'
+    | '/preview'
+    | '/sign-in'
+    | '/upload/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +99,7 @@ export interface RootRouteChildren {
   MenuRoute: typeof MenuRoute
   PreviewRoute: typeof PreviewRoute
   SignInRoute: typeof SignInRoute
+  UploadTokenRoute: typeof UploadTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/upload/$token': {
+      id: '/upload/$token'
+      path: '/upload/$token'
+      fullPath: '/upload/$token'
+      preLoaderRoute: typeof UploadTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +155,7 @@ const rootRouteChildren: RootRouteChildren = {
   MenuRoute: MenuRoute,
   PreviewRoute: PreviewRoute,
   SignInRoute: SignInRoute,
+  UploadTokenRoute: UploadTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

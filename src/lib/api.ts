@@ -744,3 +744,58 @@ export async function bookReservation(slug: string, dto: BookReservationInput): 
   }
   return res.json();
 }
+
+// ─── Content clip intake (owner upload page) ────────────────────────────────
+
+export interface IntakeShotRequest {
+  id: string;
+  slotId: string;
+  description: string;
+  targetSeconds: number;
+  fulfilled: boolean;
+}
+
+export interface IntakeState {
+  status: string;
+  restaurantName: string;
+  askMessage: string | null;
+  requests: IntakeShotRequest[];
+}
+
+async function intakeFetch<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}/v1/content/intake${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+    const msg = Array.isArray(body?.message) ? body?.message[0] : body?.message;
+    throw new Error(msg || 'Something went wrong');
+  }
+  return res.json();
+}
+
+export function fetchIntakeState(token: string): Promise<IntakeState> {
+  return intakeFetch('', token);
+}
+
+export function createUploadIntent(token: string, body: { requestId: string; mimeType: string; sizeBytes: number }) {
+  return intakeFetch<{ signedUrl: string; path: string }>('/upload-intent', token, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function completeUpload(
+  token: string,
+  body: { requestId: string; path: string; durationSeconds: number; width?: number; height?: number; mimeType: string },
+) {
+  return intakeFetch<{ clipId: string; slotId: string }>('/complete', token, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function finishIntake(token: string) {
+  return intakeFetch<{ complete: boolean; missing?: string[] }>('/done', token, { method: 'POST' });
+}

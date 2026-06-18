@@ -580,6 +580,24 @@ export interface ShopperLoyaltyRow {
 }
 
 /**
+ * GET a bridge-authed shopper resource, returning null on ANY failure — both
+ * HTTP error responses (not signed in, 401/403/404) and transport rejections
+ * (offline, DNS, cancelled mid-flight, the iOS "Load failed"). These are
+ * passive reads nobody is waiting on; the callers all treat null as "unknown"
+ * and render a sensible empty state, so a network blip must not surface as an
+ * unhandled promise rejection.
+ */
+async function getShopperResourceOrNull<T>(path: string): Promise<T | null> {
+  try {
+    const res = await apiFetch(`${API_URL}${path}`);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch the signed-in shopper's loyalty balance at the current storefront's
  * org. Bridge-authed (cookie) — the bearer-authed `/v1/shopper/loyalty` route
  * is for primary-host callers and 401s against the storefront's cookie session.
@@ -587,10 +605,8 @@ export interface ShopperLoyaltyRow {
  * organizationId. Returns null on auth/transport failure (caller treats
  * absence as "unknown").
  */
-export async function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null> {
-  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty-balance`);
-  if (!res.ok) return null;
-  return (await res.json()) as ShopperLoyaltyRow[];
+export function fetchShopperLoyalty(): Promise<ShopperLoyaltyRow[] | null> {
+  return getShopperResourceOrNull<ShopperLoyaltyRow[]>('/v1/shopper/loyalty-balance');
 }
 
 export interface RedeemableReward {
@@ -611,10 +627,8 @@ export interface RedeemableRewardsResponse {
  * with balance + affordability per reward. Bridge-authed. Null on failure / not
  * signed in — the caller treats that as "no rewards to show".
  */
-export async function fetchShopperLoyaltyRewards(): Promise<RedeemableRewardsResponse | null> {
-  const res = await apiFetch(`${API_URL}/v1/shopper/loyalty-rewards`);
-  if (!res.ok) return null;
-  return (await res.json()) as RedeemableRewardsResponse;
+export function fetchShopperLoyaltyRewards(): Promise<RedeemableRewardsResponse | null> {
+  return getShopperResourceOrNull<RedeemableRewardsResponse>('/v1/shopper/loyalty-rewards');
 }
 
 export interface ShopperProfile {
@@ -630,10 +644,8 @@ export interface ShopperProfile {
  * show who's signed in and pre-fill checkout. Returns null on auth/transport
  * failure (caller leaves identity hidden / form blank).
  */
-export async function fetchShopperProfile(): Promise<ShopperProfile | null> {
-  const res = await apiFetch(`${API_URL}/v1/shopper/profile`);
-  if (!res.ok) return null;
-  return (await res.json()) as ShopperProfile;
+export function fetchShopperProfile(): Promise<ShopperProfile | null> {
+  return getShopperResourceOrNull<ShopperProfile>('/v1/shopper/profile');
 }
 
 // ─── Marketing opt-in (bridge-authed) ──────────────────────────────────────
@@ -643,10 +655,8 @@ export interface MarketingOptInStatus {
   hasCustomerRow: boolean;
 }
 
-export async function fetchMarketingOptInStatus(): Promise<MarketingOptInStatus | null> {
-  const res = await apiFetch(`${API_URL}/v1/shopper/marketing-opt-in`);
-  if (!res.ok) return null;
-  return (await res.json()) as MarketingOptInStatus;
+export function fetchMarketingOptInStatus(): Promise<MarketingOptInStatus | null> {
+  return getShopperResourceOrNull<MarketingOptInStatus>('/v1/shopper/marketing-opt-in');
 }
 
 export async function setMarketingOptIn(

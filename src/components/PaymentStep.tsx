@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import { formatPrice } from '#/lib/api';
@@ -15,6 +15,13 @@ function getStripe(): Promise<Stripe | null> {
   return stripePromise;
 }
 
+// loadStripe rejects if the script can't load (network blip). The promise is
+// cached, so without this a single failure would poison every retry on the
+// page until a full reload — clear it so the next attempt re-fetches.
+function resetStripe(): void {
+  stripePromise = null;
+}
+
 interface PaymentStepProps {
   clientSecret: string;
   totalInCents: number;
@@ -23,8 +30,68 @@ interface PaymentStepProps {
 }
 
 export function PaymentStep({ clientSecret, totalInCents, onSuccess, onBack }: PaymentStepProps) {
+  const [stripe, setStripe] = useState<Stripe | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadFailed(false);
+    let promise: Promise<Stripe | null>;
+    try {
+      promise = getStripe();
+    } catch {
+      setLoadFailed(true);
+      return;
+    }
+    promise
+      .then((s) => {
+        if (cancelled) return;
+        if (s) setStripe(s);
+        else setLoadFailed(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        resetStripe();
+        setLoadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  if (loadFailed) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-red-500">
+          We couldn't load the secure payment form. Check your connection and try again.
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="rounded border border-[var(--color-border)] px-4 py-3 text-sm font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-surface)]"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => setAttempt((a) => a + 1)}
+            className="flex-1 rounded bg-[var(--color-primary)] py-3 text-sm font-semibold text-white transition hover:bg-gray-800"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!stripe) {
+    return <p className="text-sm text-[var(--color-muted)]">Loading secure payment…</p>;
+  }
+
   return (
-    <Elements stripe={getStripe()} options={{ clientSecret, appearance: { theme: 'stripe' } }}>
+    <Elements stripe={stripe} options={{ clientSecret, appearance: { theme: 'stripe' } }}>
       <PaymentForm totalInCents={totalInCents} onSuccess={onSuccess} onBack={onBack} />
     </Elements>
   );

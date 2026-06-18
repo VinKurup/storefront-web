@@ -27,6 +27,7 @@ export function MarketingOptInBanner({ restaurantName }: Props) {
   const { session, loading } = useBridgeSession();
   const [visible, setVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (loading || !session) {
@@ -39,6 +40,8 @@ export function MarketingOptInBanner({ restaurantName }: Props) {
       return;
     }
     let cancelled = false;
+    // fetchMarketingOptInStatus returns null on any failure (incl. network), so
+    // a blip just yields status=null → no banner. No .catch() needed here.
     void fetchMarketingOptInStatus().then((status) => {
       if (cancelled) return;
       // Show only when explicit consent is missing. hasCustomerRow=false also
@@ -65,12 +68,19 @@ export function MarketingOptInBanner({ restaurantName }: Props) {
 
   const accept = async () => {
     setSubmitting(true);
+    setError(false);
     try {
       const result = await setMarketingOptIn('post-signin');
       if (result.ok) {
         // Treat success as permanent dismissal — server is now the source of truth.
         dismiss();
+      } else {
+        setError(true);
       }
+    } catch {
+      // The visitor tapped "Yes" and is waiting — surface the failure and leave
+      // the banner open so they can retry, rather than silently dropping it.
+      setError(true);
     } finally {
       setSubmitting(false);
     }
@@ -100,6 +110,11 @@ export function MarketingOptInBanner({ restaurantName }: Props) {
             {submitting ? 'Saving…' : 'Yes, email me'}
           </button>
         </div>
+        {error && (
+          <p className="w-full text-xs text-red-500">
+            Couldn't save that — please try again.
+          </p>
+        )}
       </div>
     </div>
   );

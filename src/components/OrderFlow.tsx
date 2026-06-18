@@ -33,6 +33,19 @@ import { headingFontFamily, primary, contrastText } from './storefront/theme-uti
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
+/**
+ * Idempotency key for a checkout attempt. `crypto.randomUUID` only exists in a
+ * secure context (HTTPS/localhost); a storefront served over plain HTTP — e.g. a
+ * custom domain not yet forcing HTTPS — has `crypto` but not `randomUUID`, so
+ * calling it throws and kills the order submit. Fall back when it's missing.
+ */
+function makeRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export interface OrderFlowProps {
   restaurant: Restaurant;
   categories: MenuCategory[];
@@ -390,7 +403,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     if (cart.length === 0) return;
     setSubmitting(true);
     setSubmitError(null);
-    if (!clientRequestIdRef.current) clientRequestIdRef.current = crypto.randomUUID();
+    if (!clientRequestIdRef.current) clientRequestIdRef.current = makeRequestId();
 
     try {
       const result = await checkout({

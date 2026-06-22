@@ -358,36 +358,6 @@ export async function fetchRestaurantIsOpen(restaurantId: string): Promise<IsOpe
 
 // ─── Delivery / order ──────────────────────────────────────────────────────
 
-export interface DeliveryQuote {
-  available: boolean;
-  courierCostInCents: number;
-  customerDeliveryLineInCents: number;
-  etaMinutes: number;
-  distanceKm: number;
-  reason?: 'delivery_disabled' | 'out_of_range' | 'courier_unavailable';
-}
-
-export async function fetchDeliveryQuote(args: {
-  restaurantId: string;
-  address: string;
-  lat: number;
-  lng: number;
-  subtotalInCents: number;
-  phone: string;
-}): Promise<DeliveryQuote> {
-  const params = new URLSearchParams({
-    restaurantId: args.restaurantId,
-    address: args.address,
-    lat: String(args.lat),
-    lng: String(args.lng),
-    subtotalInCents: String(args.subtotalInCents),
-    phone: args.phone,
-  });
-  const res = await fetch(`${API_URL}/v1/delivery/quote?${params}`);
-  if (!res.ok) throw new Error('Failed to get delivery quote');
-  return res.json();
-}
-
 export interface CheckoutRequest {
   restaurantId: string;
   type?: 'DELIVERY' | 'PICKUP' | 'DINE_IN';

@@ -6,7 +6,7 @@
  * lowercase + replace non-alphanumerics with single hyphens, trimming any
  * leading/trailing hyphen.
  */
-export function slugifyCategory(name: string): string {
+function slugifyCategory(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

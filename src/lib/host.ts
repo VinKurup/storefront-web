@@ -37,10 +37,6 @@ export function isPrimaryHost(host: string = getCurrentHost()): boolean {
   return host === getPrimaryHost();
 }
 
-export function getCurrentOrigin(): string {
-  return window.location.origin;
-}
-
 /** Build the primary sign-in URL with a return-to back to the current page. */
 export function buildPrimarySignInUrl(returnTo: string = window.location.href): string {
   const scheme = window.location.protocol;

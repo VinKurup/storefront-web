@@ -31,16 +31,6 @@ export function accent(theme?: StorefrontTheme): string {
   return theme?.accentColor ?? theme?.primaryColor ?? '#C5A059'
 }
 
-/** Get background color with fallback */
-export function bg(theme?: StorefrontTheme): string {
-  return theme?.backgroundColor ?? '#FAFAFA'
-}
-
-/** Get text color with fallback */
-export function text(theme?: StorefrontTheme): string {
-  return theme?.textColor ?? '#1A1A1A'
-}
-
 /**
  * Return a `font-family` CSS value for the theme's heading font IF the platform
  * can render it (the API resolved it against the catalog and useTheme loaded the

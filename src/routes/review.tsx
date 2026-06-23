@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { z } from 'zod';
 import { useTheme } from '#/lib/useTheme';
 import { useBridgeSession } from '#/lib/bridge-session';
@@ -106,16 +105,18 @@ function SignedInReview({
   const mutation = useMutation({ mutationFn: submitReview });
 
   const orders = eligibleQuery.data ?? [];
-  // Precedence: order search param (if eligible) → resolved token (if eligible)
-  // → newest eligible order.
-  const initialOrderId =
-    orderParam && orders.some((o) => o.orderId === orderParam)
-      ? orderParam
-      : tokenOrderId && orders.some((o) => o.orderId === tokenOrderId)
-        ? tokenOrderId
-        : orders[0]?.orderId;
-  const [selectedOrderId, setSelectedOrderId] = useState<string | undefined>(undefined);
-  const activeOrderId = selectedOrderId ?? initialOrderId;
+  // Auto-pick one order — the customer never sees a picker. Precedence: receipt
+  // token (if it resolves to one of their eligible orders) → order search param
+  // (if eligible) → most recent eligible order. The token path is dormant until
+  // the printed-receipt QR ships, but stays wired for it.
+  const tokenMatch =
+    tokenOrderId && orders.some((o) => o.orderId === tokenOrderId) ? tokenOrderId : undefined;
+  const paramMatch =
+    orderParam && orders.some((o) => o.orderId === orderParam) ? orderParam : undefined;
+  const activeOrderId = tokenMatch ?? paramMatch ?? orders[0]?.orderId;
+  // True when we fell back to "most recent" rather than a token/param pre-select
+  // — drives the small confirmation line so the customer knows which order.
+  const usingLatest = !tokenMatch && !paramMatch;
 
   if (mutation.isSuccess) {
     return (
@@ -172,29 +173,19 @@ function SignedInReview({
 
   return (
     <div className="mx-auto max-w-md px-4 py-10">
-      <h1
-        className="mb-6 text-2xl font-bold text-[var(--color-primary)]"
-        style={{ color: primaryColor }}
-      >
-        Review your order from {restaurantName}
-      </h1>
-
-      {orders.length > 1 && (
-        <label className="mb-4 block text-sm">
-          <span className="mb-1 block font-semibold">Which order?</span>
-          <select
-            value={activeOrderId}
-            onChange={(e) => setSelectedOrderId(e.target.value)}
-            className="w-full rounded-lg border border-[var(--color-border)] p-2.5 text-sm focus:border-current focus:outline-none"
-          >
-            {orders.map((o) => (
-              <option key={o.orderId} value={o.orderId}>
-                Order #{o.orderNumber}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <div className="mb-6">
+        <h1
+          className="text-2xl font-bold text-[var(--color-primary)]"
+          style={{ color: primaryColor }}
+        >
+          Review your order from {restaurantName}
+        </h1>
+        {usingLatest && (
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            Reviewing your most recent order.
+          </p>
+        )}
+      </div>
 
       <ReviewForm
         primaryColor={primaryColor}

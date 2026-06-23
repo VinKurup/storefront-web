@@ -16,7 +16,7 @@ function isCustomDomainHost(host: string): boolean {
   return host !== base && !host.endsWith(`.${base}`) && hostname !== 'localhost' && !hostname.endsWith('.localhost');
 }
 
-const API_URL =
+export const API_URL =
   typeof window !== 'undefined' && isCustomDomainHost(window.location.host)
     ? '/api'
     : (import.meta.env.VITE_API_URL || 'http://localhost:4000');

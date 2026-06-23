@@ -159,6 +159,7 @@ export interface StorefrontSection {
     | 'hours'
     | 'footer'
     | 'testimonials'
+    | 'reviews'
     | 'faq'
     | 'reservation'
     | 'split_hero'

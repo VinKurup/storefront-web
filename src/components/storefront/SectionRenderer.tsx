@@ -7,6 +7,7 @@ import { GallerySection } from './GallerySection'
 import { HoursSection } from './HoursSection'
 import { FooterSection } from './FooterSection'
 import { TestimonialsSection } from './TestimonialsSection'
+import { ReviewsSection } from './ReviewsSection'
 import { FaqSection } from './FaqSection'
 import { ReservationSection } from './ReservationSection'
 import { SplitHeroSection } from './SplitHeroSection'
@@ -80,6 +81,8 @@ export function SectionRenderer({ sections, theme, restaurant, categories, onOrd
               return <FooterSection props={props} theme={theme} restaurant={restaurant} />
             case 'testimonials':
               return <TestimonialsSection props={props} theme={theme} />
+            case 'reviews':
+              return <ReviewsSection props={props} theme={theme} />
             case 'faq':
               return <FaqSection props={props} theme={theme} />
             case 'reservation':

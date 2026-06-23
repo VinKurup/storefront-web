@@ -399,6 +399,7 @@ export type CheckoutResponse =
       paymentMethod: 'IN_STORE';
       totalInCents: number;
       discountInCents: number;
+      reviewToken?: string;
     }
   | {
       orderId: string;
@@ -407,6 +408,7 @@ export type CheckoutResponse =
       paymentIntentId: string;
       totalInCents: number;
       discountInCents: number;
+      reviewToken?: string;
     };
 
 export interface CouponQuoteResponse {

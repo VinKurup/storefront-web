@@ -7,7 +7,7 @@ import { useBridgeSession } from '#/lib/bridge-session';
 import { buildPrimarySignInUrl } from '#/lib/host';
 import { ReviewForm } from '#/components/ReviewForm';
 import type { ReviewFormValues } from '#/components/ReviewForm';
-import { fetchEligibleOrders, submitReview } from '#/lib/reviews-api';
+import { fetchEligibleOrders, resolveReviewToken, submitReview } from '#/lib/reviews-api';
 import { storefrontByHostQuery } from './__root';
 
 const reviewSearchSchema = z.object({
@@ -87,20 +87,33 @@ function SignedInReview({
   restaurantName: string;
   primaryColor?: string;
 }) {
-  const { order: orderParam } = Route.useSearch();
+  const { order: orderParam, t } = Route.useSearch();
 
   const eligibleQuery = useQuery({
     queryKey: ['reviews', 'eligible-orders', shopperId],
     queryFn: fetchEligibleOrders,
   });
 
+  // Resolve the receipt token (if present) to an orderId. It's only a hint:
+  // we re-check ownership against the eligible list below, and a null/foreign
+  // result simply falls through to the default with no error shown.
+  const { data: tokenOrderId } = useQuery({
+    queryKey: ['reviews', 'resolve-token', t],
+    queryFn: () => resolveReviewToken(t!),
+    enabled: !!t,
+  });
+
   const mutation = useMutation({ mutationFn: submitReview });
 
   const orders = eligibleQuery.data ?? [];
+  // Precedence: order search param (if eligible) → resolved token (if eligible)
+  // → newest eligible order.
   const initialOrderId =
     orderParam && orders.some((o) => o.orderId === orderParam)
       ? orderParam
-      : orders[0]?.orderId;
+      : tokenOrderId && orders.some((o) => o.orderId === tokenOrderId)
+        ? tokenOrderId
+        : orders[0]?.orderId;
   const [selectedOrderId, setSelectedOrderId] = useState<string | undefined>(undefined);
   const activeOrderId = selectedOrderId ?? initialOrderId;
 

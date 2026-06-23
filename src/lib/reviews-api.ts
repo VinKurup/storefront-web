@@ -56,6 +56,19 @@ export async function submitReview(input: {
 }
 
 /**
+ * Resolve a receipt review token to an orderId for pre-filling the review
+ * form. Public endpoint — plain fetch. Returns null on any non-ok response or
+ * when the token is invalid/expired/foreign (server returns orderId: null);
+ * the caller treats null as "no pre-fill" and falls back to the picker.
+ */
+export async function resolveReviewToken(t: string): Promise<string | null> {
+  const res = await fetch(`${API_URL}/v1/storefronts/resolve-review-token?t=${encodeURIComponent(t)}`)
+  if (!res.ok) return null
+  const data = (await res.json()) as { orderId: string | null }
+  return data.orderId ?? null
+}
+
+/**
  * The reward label a storefront offers for leaving a review (e.g. "10% off
  * your next order"), or null when none is configured. Non-ok → null.
  */

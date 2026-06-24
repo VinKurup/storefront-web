@@ -18,6 +18,12 @@ export const checkoutSchema = z.object({
    * is a required boolean that the form sets to false until the user clicks.
    */
   marketingOptIn: z.boolean(),
+  /**
+   * Explicit consent to transactional order-status SMS (ready / cancelled).
+   * Initializes to false in OrderFlow's defaultValues; set true only when the
+   * customer clicks the checkbox. Opt-out afterward is via texting STOP.
+   */
+  smsOptIn: z.boolean(),
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutSchema>;

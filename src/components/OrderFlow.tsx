@@ -101,6 +101,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       customerPhone: '',
       customerEmail: '',
       marketingOptIn: false,
+      smsOptIn: false,
     },
   });
 
@@ -414,6 +415,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         customerEmail: values.customerEmail,
         customerPhone: values.customerPhone,
         marketingOptIn: values.marketingOptIn,
+        smsOptIn: values.smsOptIn,
         clientRequestId: clientRequestIdRef.current,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
@@ -1095,6 +1097,19 @@ function CheckoutForm({
           className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
         />
         <span>Email me deals and updates from {restaurantName}.</span>
+      </label>
+      <label className="flex cursor-pointer items-start gap-2 text-xs text-[var(--color-muted)]">
+        <input
+          type="checkbox"
+          {...register('smsOptIn')}
+          className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
+        />
+        <span>
+          Text me order updates from {restaurantName}.
+          <span className="block opacity-80">
+            Order-status texts only. Msg &amp; data rates may apply. Reply STOP to unsubscribe.
+          </span>
+        </span>
       </label>
 
       {submitError && <p className="text-sm text-red-500">{submitError}</p>}

@@ -389,6 +389,8 @@ export interface CheckoutRequest {
   loyaltyRewardId?: string;
   /** Customer checked the "email me deals" box on the checkout form. */
   marketingOptIn?: boolean;
+  /** Customer opted in to transactional order-status SMS at checkout. */
+  smsOptIn?: boolean;
   /** Idempotency key for this checkout attempt; dedups double-submits server-side. */
   clientRequestId?: string;
 }

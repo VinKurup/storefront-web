@@ -19,4 +19,9 @@ describe('checkoutSchema', () => {
     const result = checkoutSchema.safeParse(base);
     expect(result.success).toBe(false);
   });
+
+  it('accepts smsOptIn=false', () => {
+    const result = checkoutSchema.safeParse({ ...base, smsOptIn: false });
+    expect(result.success).toBe(true);
+  });
 });

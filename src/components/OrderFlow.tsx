@@ -66,8 +66,8 @@ export interface OrderFlowProps {
 
 type CheckoutStep =
   | { kind: 'form' }
-  | { kind: 'paying'; clientSecret: string; orderId: string; pointsToEarn: number; reviewToken?: string }
-  | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number; reviewToken?: string };
+  | { kind: 'paying'; clientSecret: string; orderId: string; pointsToEarn: number }
+  | { kind: 'done'; paymentMethod: PaymentMethod; pointsToEarn: number };
 
 /** Tip selection: none, a percentage of subtotal, or an explicit custom amount. */
 
@@ -448,7 +448,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       clientRequestIdRef.current = null; // next checkout attempt gets a fresh id
 
       if (result.paymentMethod === 'IN_STORE') {
-        setStep({ kind: 'done', paymentMethod: 'IN_STORE', pointsToEarn, reviewToken: result.reviewToken });
+        setStep({ kind: 'done', paymentMethod: 'IN_STORE', pointsToEarn });
         setCart([]);
         setAppliedReward(null);
       } else {
@@ -457,7 +457,6 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           clientSecret: result.clientSecret,
           orderId: result.orderId,
           pointsToEarn,
-          reviewToken: result.reviewToken,
         });
       }
     } catch (err) {
@@ -717,7 +716,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 clientSecret={step.clientSecret}
                 totalInCents={totalCents}
                 onSuccess={() => {
-                  setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn, reviewToken: step.reviewToken });
+                  setStep({ kind: 'done', paymentMethod: 'ONLINE', pointsToEarn: step.pointsToEarn });
                   setCart([]);
                   setAppliedReward(null);
                 }}

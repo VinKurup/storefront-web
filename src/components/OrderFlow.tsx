@@ -489,20 +489,11 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           </p>
         )}
         {!(isSignedIn && step.pointsToEarn > 0) && <div className="mb-8" />}
-        <div className="mx-auto mb-8 max-w-md rounded-lg border border-[var(--color-border)] p-4 text-sm">
-          <p className="mb-3 text-[var(--color-muted)]">
-            {rewardLabel
-              ? `Enjoyed your order? Leave a review and get ${rewardLabel}.`
-              : 'Enjoyed your order? Leave a review.'}
-          </p>
-          <a
-            href={step.reviewToken ? `/review?t=${encodeURIComponent(step.reviewToken)}` : '/review'}
-            style={{ backgroundColor: primary(theme), color: contrastText(primary(theme)) }}
-            className="inline-block rounded px-5 py-2 text-sm font-semibold transition hover:opacity-90"
-          >
-            Leave a review
-          </a>
-        </div>
+        <p className="mx-auto mb-8 max-w-md text-sm text-[var(--color-muted)]">
+          {rewardLabel
+            ? `After your order's complete, we'll email you a link to leave a review — do it and get ${rewardLabel}.`
+            : "After your order's complete, we'll email you a link to leave a review."}
+        </p>
         <button
           onClick={() => {
             setStep({ kind: 'form' });

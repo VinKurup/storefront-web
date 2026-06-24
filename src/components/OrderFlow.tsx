@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -31,7 +30,6 @@ import { checkoutSchema, type CheckoutFormValues } from '#/lib/checkout-schema';
 import { isCategoryAvailableNow } from '#/lib/menu-availability';
 import { formatReopens } from './storefront/formatReopens';
 import { headingFontFamily, primary, contrastText } from './storefront/theme-utils';
-import { fetchReviewReward } from '#/lib/reviews-api';
 import { ModifierModal } from './ModifierModal';
 import { PaymentStep } from './PaymentStep';
 
@@ -381,15 +379,6 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   // a different hook count once an order completes ("Rendered fewer hooks").
   const isDesktop = useMediaQuery('(min-width: 768px)');
 
-  // Active review-reward phrase (e.g. "10% off your next order") or null. Used
-  // by the order-confirmation CTA below. Hoisted above the `done` early return
-  // so the hook is called unconditionally on every render.
-  const { data: rewardLabel } = useQuery({
-    queryKey: ['reviews', 'reward-label', window.location.host],
-    queryFn: () => fetchReviewReward(window.location.host),
-    staleTime: 5 * 60 * 1000,
-  });
-
   // Lock background scroll while the mobile cart sheet is open. The drawer
   // already locks the body, but on the standalone /menu page nothing does —
   // without this the page scrolls under the open sheet. Saving/restoring the
@@ -488,11 +477,6 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           </p>
         )}
         {!(isSignedIn && step.pointsToEarn > 0) && <div className="mb-8" />}
-        <p className="mx-auto mb-8 max-w-md text-sm text-[var(--color-muted)]">
-          {rewardLabel
-            ? `After your order's complete, we'll email you a link to leave a review — do it and get ${rewardLabel}.`
-            : "After your order's complete, we'll email you a link to leave a review."}
-        </p>
         <button
           onClick={() => {
             setStep({ kind: 'form' });

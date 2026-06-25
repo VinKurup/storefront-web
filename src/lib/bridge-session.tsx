@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { redeemBridgeHandoff, fetchBridgeSession, logoutBridgeSession } from './api';
+import { captureAttributionFromUrl } from './attribution';
 
 /**
  * Tenant-origin bridge session state. Populated either by reading the
@@ -33,6 +34,10 @@ export function BridgeSessionProvider({ children }: { children: React.ReactNode 
     let cancelled = false;
 
     async function bootstrap() {
+      // Capture a marketing-link attribution token (?t=...) before anything
+      // else strips the query string. Best-effort; never blocks session setup.
+      captureAttributionFromUrl();
+
       // Step 1: handoff token in URL fragment? Consume it.
       const hash = window.location.hash;
       const match = /(?:^|&)token=([a-f0-9]+)/i.exec(hash.startsWith('#') ? hash.slice(1) : hash);

@@ -13,6 +13,7 @@ import {
 } from '#/lib/api';
 import type { CouponQuoteResponse, ShopperProfile, RedeemableReward } from '#/lib/api';
 import { useBridgeSession } from '#/lib/bridge-session';
+import { getAttributionToken } from '#/lib/attribution';
 import { useMediaQuery } from '#/lib/useMediaQuery';
 import { buildPrimarySignInUrl } from '#/lib/host';
 import { categoryAnchorId } from '#/lib/category-slug';
@@ -433,6 +434,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         totalInCents: totalCents,
         couponCode: appliedPromo?.code,
         loyaltyRewardId: appliedReward?.id,
+        attributionToken: getAttributionToken(),
       });
       clientRequestIdRef.current = null; // next checkout attempt gets a fresh id
 

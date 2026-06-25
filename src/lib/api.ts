@@ -391,6 +391,8 @@ export interface CheckoutRequest {
   marketingOptIn?: boolean;
   /** Idempotency key for this checkout attempt; dedups double-submits server-side. */
   clientRequestId?: string;
+  /** Marketing-link attribution token captured on landing; attributes the order. */
+  attributionToken?: string;
 }
 
 export type CheckoutResponse =

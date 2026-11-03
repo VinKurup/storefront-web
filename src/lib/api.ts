@@ -183,6 +183,8 @@ export interface StorefrontHeader {
   logoAssetId?: string;
   navItems?: StorefrontNavItem[];
   sticky?: boolean;
+  /** split (default): logo left, nav right. spread: nav spaced evenly across the width after the logo. */
+  layout?: 'split' | 'spread';
 }
 
 export interface StorefrontSocialLink {
@@ -383,6 +385,8 @@ export interface CheckoutRequest {
   tipInCents?: number;
   totalInCents: number;
   notes?: string;
+  /** Scheduled pickup instant (ISO). Omit for ASAP. Server checks it's >= now+20 min and before close. */
+  scheduledFor?: string;
   /** Server validates + recomputes the discount. Client value is ignored. */
   couponCode?: string;
   /** Loyalty reward to redeem; server validates points and applies the discount. */
@@ -726,6 +730,50 @@ export async function bookReservation(slug: string, dto: BookReservationInput): 
     throw new Error(body?.message ?? 'Failed to book reservation');
   }
   return res.json();
+}
+
+// ─── Guest reservation self-serve (signed link from email) ──────────────────
+
+export interface GuestReservation {
+  id: string;
+  partySize: number;
+  reservedAt: string;
+  durationMinutes: number;
+  customerName: string;
+  status: 'CONFIRMED' | 'CANCELLED' | 'NO_SHOW' | 'SEATED';
+  notes: string | null;
+}
+
+async function guestReservationFetch<T>(slug: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}/v1/storefront/${slug}/reservations/manage${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+    const msg = Array.isArray(body?.message) ? body?.message[0] : body?.message;
+    throw new Error(msg || 'Something went wrong');
+  }
+  return res.json() as Promise<T>;
+}
+
+export function fetchGuestReservation(slug: string, token: string): Promise<GuestReservation> {
+  return guestReservationFetch(slug, `?t=${encodeURIComponent(token)}`);
+}
+
+export function cancelGuestReservation(slug: string, token: string): Promise<GuestReservation> {
+  return guestReservationFetch(slug, '/cancel', { method: 'POST', body: JSON.stringify({ t: token }) });
+}
+
+export function rescheduleGuestReservation(
+  slug: string,
+  token: string,
+  input: { reservedAt: string; partySize: number },
+): Promise<GuestReservation> {
+  return guestReservationFetch(slug, '/reschedule', {
+    method: 'POST',
+    body: JSON.stringify({ t: token, ...input }),
+  });
 }
 
 // ─── Content clip intake (owner upload page) ────────────────────────────────

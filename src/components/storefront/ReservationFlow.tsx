@@ -81,7 +81,8 @@ export function ReservationFlow({ slug, restaurantName, onClose, theme }: Reserv
   );
 }
 
-function PickStep({
+/** Party size + date + open slots. Also used by the guest manage page to reschedule. */
+export function PickStep({
   slug,
   partySize,
   setPartySize,

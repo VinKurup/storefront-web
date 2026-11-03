@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ReviewRouteImport } from './routes/review'
+import { Route as ReservationRouteImport } from './routes/reservation'
 import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as BookRouteImport } from './routes/book'
@@ -25,6 +26,11 @@ const SignInRoute = SignInRouteImport.update({
 const ReviewRoute = ReviewRouteImport.update({
   id: '/review',
   path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReservationRoute = ReservationRouteImport.update({
+  id: '/reservation',
+  path: '/reservation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PreviewRoute = PreviewRouteImport.update({
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
+  '/reservation': typeof ReservationRoute
   '/review': typeof ReviewRoute
   '/sign-in': typeof SignInRoute
   '/upload/$token': typeof UploadTokenRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
+  '/reservation': typeof ReservationRoute
   '/review': typeof ReviewRoute
   '/sign-in': typeof SignInRoute
   '/upload/$token': typeof UploadTokenRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/book': typeof BookRoute
   '/menu': typeof MenuRoute
   '/preview': typeof PreviewRoute
+  '/reservation': typeof ReservationRoute
   '/review': typeof ReviewRoute
   '/sign-in': typeof SignInRoute
   '/upload/$token': typeof UploadTokenRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/menu'
     | '/preview'
+    | '/reservation'
     | '/review'
     | '/sign-in'
     | '/upload/$token'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/menu'
     | '/preview'
+    | '/reservation'
     | '/review'
     | '/sign-in'
     | '/upload/$token'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/menu'
     | '/preview'
+    | '/reservation'
     | '/review'
     | '/sign-in'
     | '/upload/$token'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   BookRoute: typeof BookRoute
   MenuRoute: typeof MenuRoute
   PreviewRoute: typeof PreviewRoute
+  ReservationRoute: typeof ReservationRoute
   ReviewRoute: typeof ReviewRoute
   SignInRoute: typeof SignInRoute
   UploadTokenRoute: typeof UploadTokenRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/review'
       fullPath: '/review'
       preLoaderRoute: typeof ReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reservation': {
+      id: '/reservation'
+      path: '/reservation'
+      fullPath: '/reservation'
+      preLoaderRoute: typeof ReservationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/preview': {
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   MenuRoute: MenuRoute,
   PreviewRoute: PreviewRoute,
+  ReservationRoute: ReservationRoute,
   ReviewRoute: ReviewRoute,
   SignInRoute: SignInRoute,
   UploadTokenRoute: UploadTokenRoute,

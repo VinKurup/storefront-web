@@ -70,7 +70,9 @@ export function StorefrontHeader({ header, theme, restaurant }: StorefrontHeader
           )}
         </a>
         {navItems.length > 0 && (
-          <nav className="flex items-center gap-5 text-sm">
+          <nav
+            className={`flex items-center gap-5 text-sm ${header.layout === 'spread' ? 'flex-1 justify-evenly' : ''}`}
+          >
             {navItems.map((item, idx) => (
               <a
                 key={idx}

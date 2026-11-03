@@ -183,6 +183,8 @@ export interface StorefrontHeader {
   logoAssetId?: string;
   navItems?: StorefrontNavItem[];
   sticky?: boolean;
+  /** split (default): logo left, nav right. spread: nav spaced evenly across the width after the logo. */
+  layout?: 'split' | 'spread';
 }
 
 export interface StorefrontSocialLink {

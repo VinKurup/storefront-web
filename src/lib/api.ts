@@ -383,6 +383,8 @@ export interface CheckoutRequest {
   tipInCents?: number;
   totalInCents: number;
   notes?: string;
+  /** Scheduled pickup instant (ISO). Omit for ASAP. Server checks it's >= now+20 min and before close. */
+  scheduledFor?: string;
   /** Server validates + recomputes the discount. Client value is ignored. */
   couponCode?: string;
   /** Loyalty reward to redeem; server validates points and applies the discount. */

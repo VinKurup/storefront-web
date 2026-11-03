@@ -31,6 +31,7 @@ import { isCategoryAvailableNow } from '#/lib/menu-availability';
 import { formatReopens } from './storefront/formatReopens';
 import { headingFontFamily, primary, contrastText } from './storefront/theme-utils';
 import { ModifierModal } from './ModifierModal';
+import { buildPickupSlots, ASAP_PICKUP_MINUTES, type PickupSlot } from '#/lib/pickup-slots';
 import { PaymentStep } from './PaymentStep';
 
 /**
@@ -101,6 +102,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       customerPhone: '',
       customerEmail: '',
       marketingOptIn: false,
+      notes: '',
+      pickupTime: 'ASAP',
     },
   });
 
@@ -328,6 +331,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     return () => clearInterval(interval);
   }, []);
 
+  // Scheduled-pickup slots for later today. If the chosen slot drifts too
+  // close (the clock ticks every minute), fall back to ASAP.
+  const pickupSlots = buildPickupSlots(now, isOpenStatus?.closesAt, restaurant.timezone);
+  const pickupTime = form.watch('pickupTime');
+  useEffect(() => {
+    if (pickupTime !== 'ASAP' && !pickupSlots.some((s) => s.value === pickupTime)) {
+      form.setValue('pickupTime', 'ASAP');
+    }
+  }, [pickupTime, pickupSlots, form]);
+
   const loyaltyActive = restaurant.organization?.loyaltyProgram?.isActive ?? false;
   const pointsToEarn = loyaltyActive ? Math.floor(subtotalCents / 100) : 0;
 
@@ -414,6 +427,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
         customerEmail: values.customerEmail,
         customerPhone: values.customerPhone,
         marketingOptIn: values.marketingOptIn,
+        notes: values.notes || undefined,
+        scheduledFor: values.pickupTime === 'ASAP' ? undefined : values.pickupTime,
         clientRequestId: clientRequestIdRef.current,
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
@@ -457,10 +472,16 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   if (step.kind === 'done') {
     const email = form.getValues('customerEmail');
+    const chosenPickup = form.getValues('pickupTime');
+    const pickupLabel =
+      chosenPickup === 'ASAP'
+        ? `Ready for pickup in about ${ASAP_PICKUP_MINUTES} minutes.`
+        : `Pickup at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: restaurant.timezone }).format(new Date(chosenPickup))}.`;
     return (
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
         <div className="mb-6 text-5xl">✓</div>
         <h1 className="mb-3 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Order placed</h1>
+        <p className="mb-2 font-semibold text-[var(--color-primary)]">{pickupLabel}</p>
         <p className="mb-4 text-[var(--color-muted)]">
           {step.paymentMethod === 'ONLINE'
             ? "We've received your payment. We'll email "
@@ -719,6 +740,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 closedReason={isOpenStatus?.reason}
                 closedReopens={closedReopens}
                 restaurantName={restaurant.name}
+                pickupSlots={pickupSlots}
                 theme={theme}
               />
             )}
@@ -1011,6 +1033,7 @@ interface CheckoutFormProps {
   closedReason?: string;
   closedReopens: string | null;
   restaurantName: string;
+  pickupSlots: PickupSlot[];
   theme?: StorefrontTheme;
 }
 
@@ -1026,6 +1049,7 @@ function CheckoutForm({
   closedReason,
   closedReopens,
   restaurantName,
+  pickupSlots,
   theme,
 }: CheckoutFormProps) {
   const { register, formState: { errors } } = form;
@@ -1066,6 +1090,33 @@ function CheckoutForm({
           className={inputClass}
         />
         {errors.customerPhone && <p className={errorClass}>{errors.customerPhone.message}</p>}
+      </div>
+
+      {!isClosed && (
+        <div>
+          <label htmlFor="pickupTime" className="mb-1 block text-xs font-semibold text-[var(--color-muted)]">
+            Pickup time
+          </label>
+          <select id="pickupTime" {...register('pickupTime')} className={inputClass}>
+            <option value="ASAP">ASAP (about {ASAP_PICKUP_MINUTES} min)</option>
+            {pickupSlots.map((s) => (
+              <option key={s.value} value={s.value}>
+                Today at {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <div>
+        <textarea
+          placeholder="Special requests (optional), e.g. no onions, extra napkins"
+          rows={2}
+          maxLength={500}
+          {...register('notes')}
+          className={inputClass}
+        />
+        {errors.notes && <p className={errorClass}>{errors.notes.message}</p>}
       </div>
 
       {acceptedMethods.length > 1 && (

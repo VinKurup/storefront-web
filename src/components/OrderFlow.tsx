@@ -175,6 +175,11 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     });
   };
 
+  // Per-line kitchen note. '' opens an empty note box; undefined closes it.
+  const setItemNote = (key: string, notes: string | undefined) => {
+    setCart((prev) => prev.map((c) => (c.cartKey === key ? { ...c, notes } : c)));
+  };
+
   // Total quantity of a menu item across the cart. For plain items this is the
   // single line's qty; for items with modifiers it sums every variation, which
   // is what the badge on the "Add" button shows.
@@ -435,6 +440,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           name: c.name,
           quantity: c.qty,
           unitPriceInCents: c.unitPriceInCents,
+          notes: c.notes?.trim() || undefined,
           modifiers: c.modifiers.map((m) => ({
             modifierId: m.modifierId,
             name: m.name,
@@ -641,6 +647,37 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                       </div>
                     ))}
                   </div>
+                )}
+                {step.kind === 'form' ? (
+                  item.notes === undefined ? (
+                    <button
+                      type="button"
+                      onClick={() => setItemNote(item.cartKey, '')}
+                      className="mt-0.5 pl-6 text-xs text-[var(--color-muted)] underline hover:text-[var(--color-primary)]"
+                    >
+                      Add note
+                    </button>
+                  ) : (
+                    <div className="mt-1 pl-6">
+                      <input
+                        type="text"
+                        autoFocus={item.notes === ''}
+                        value={item.notes}
+                        maxLength={200}
+                        placeholder="e.g. no squid, sauce on the side"
+                        aria-label={`Note for ${item.name}`}
+                        onChange={(e) => setItemNote(item.cartKey, e.target.value)}
+                        onBlur={() => {
+                          if (!item.notes?.trim()) setItemNote(item.cartKey, undefined);
+                        }}
+                        className="w-full rounded border border-[var(--color-border)] bg-transparent px-2 py-1 text-xs text-[var(--color-primary)]"
+                      />
+                    </div>
+                  )
+                ) : (
+                  item.notes?.trim() && (
+                    <p className="mt-0.5 pl-6 text-xs italic text-[var(--color-muted)]">{item.notes}</p>
+                  )
                 )}
               </div>
             ))}
@@ -1110,7 +1147,7 @@ function CheckoutForm({
 
       <div>
         <textarea
-          placeholder="Special requests (optional), e.g. no onions, extra napkins"
+          placeholder="Pickup instructions (optional), e.g. extra napkins, call when here"
           rows={2}
           maxLength={500}
           {...register('notes')}

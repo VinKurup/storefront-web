@@ -18,7 +18,7 @@ export const checkoutSchema = z.object({
    * is a required boolean that the form sets to false until the user clicks.
    */
   marketingOptIn: z.boolean(),
-  /** Special requests for the kitchen, shown on the order + receipt. */
+  /** Order-level pickup instructions (item changes go on the cart line), shown on the order + receipt. */
   notes: z.string().trim().max(500, 'Keep it under 500 characters'),
   /** 'ASAP' (~20 min) or an ISO instant from buildPickupSlots. */
   pickupTime: z.string(),

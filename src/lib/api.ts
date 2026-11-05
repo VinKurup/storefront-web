@@ -273,6 +273,8 @@ export interface CartItem {
   unitPriceInCents: number;
   qty: number;
   modifiers: SelectedModifier[];
+  /** Kitchen note for this line (e.g. "no squid"). Undefined = no note box open. */
+  notes?: string;
 }
 
 // ─── Storefront resolution ─────────────────────────────────────────────────
@@ -373,6 +375,7 @@ export interface CheckoutRequest {
     name: string;
     quantity: number;
     unitPriceInCents: number;
+    notes?: string;
     modifiers?: Array<{
       modifierId?: string;
       name: string;

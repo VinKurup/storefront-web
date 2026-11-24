@@ -139,6 +139,7 @@ export function MenuDisplay({
               theme={theme}
               placement="top"
               closedStatus={isClosed ? isOpenStatus : undefined}
+              timezone={restaurant.timezone}
             />
 
             {navMode === 'sidebar' ? (
@@ -530,15 +531,17 @@ interface OrderCtaProps {
   placement: 'top' | 'bottom'
   /** When provided, the CTA renders as a "Closed — reopens X" pill instead of a button. */
   closedStatus?: IsOpenResult
+  /** Restaurant's IANA timezone, for the "reopens X" label. */
+  timezone: string
 }
 
-function OrderCta({ label, onClick, theme, placement, closedStatus }: OrderCtaProps) {
+function OrderCta({ label, onClick, theme, placement, closedStatus, timezone }: OrderCtaProps) {
   const radius = borderRadiusClass(theme)
   const headingFont = headingFontFamily(theme)
   const wrapperClass = `flex justify-center ${placement === 'top' ? 'mb-8' : 'mt-10'}`
 
   if (closedStatus) {
-    const reopens = formatReopens(closedStatus.opensAt)
+    const reopens = formatReopens(closedStatus.opensAt, timezone)
     const reasonPart = closedStatus.reason ? ` — ${closedStatus.reason}` : ''
     const reopensPart = reopens ? ` · reopens ${reopens}` : ''
     return (

@@ -73,7 +73,7 @@ type CheckoutStep =
 export function OrderFlow({ restaurant, categories, compact = false, isOpenStatus, theme, pendingPromoCode }: OrderFlowProps) {
   const themeHeadingFont = headingFontFamily(theme);
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
-  const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt) : null;
+  const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt, restaurant.timezone) : null;
   const { session, signOut } = useBridgeSession();
   const isSignedIn = !!session;
 

@@ -66,7 +66,7 @@ export function SectionRenderer({ sections, theme, restaurant, categories, onOrd
                 />
               )
             case 'cta':
-              return <CtaSection props={props} theme={theme} isOpenStatus={isOpenStatus} onOrderClick={onOrderClick} />
+              return <CtaSection props={props} theme={theme} isOpenStatus={isOpenStatus} timezone={restaurant.timezone} onOrderClick={onOrderClick} />
             case 'gallery':
               return <GallerySection props={props} theme={theme} />
             case 'hours':

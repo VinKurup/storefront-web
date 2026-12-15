@@ -9,7 +9,8 @@
     "dev": "vite dev --port 5174 --host",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/react": "^6.2.1",

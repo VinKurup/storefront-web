@@ -1,0 +1,4 @@
+# Wrangler local cache + state.
+.wrangler/
+.dev.vars
+node_modules/

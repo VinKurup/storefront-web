@@ -1,0 +1,13 @@
+# Cloudflare Worker that fronts all storefront hosts and splices per-tenant
+# SEO into the static SPA shell served by Render. See ./README.md.
+name = "rt-storefront-edge"
+main = "src/index.ts"
+compatibility_date = "2026-05-27"
+
+# Public Render URL of the static storefront-web deploy. Non-secret; safe to
+# commit. Update when the Render service is renamed.
+[vars]
+RENDER_ORIGIN = "https://storefront-web-0ww6.onrender.com"
+
+# Routes are configured in the Cloudflare dashboard, not here, so `wrangler
+# deploy` can't accidentally point live traffic at a broken build.

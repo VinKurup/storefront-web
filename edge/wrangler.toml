@@ -3,6 +3,7 @@
 name = "rt-storefront-edge"
 main = "src/index.ts"
 compatibility_date = "2026-05-27"
+account_id = "1f89fe30cca473fa1c22d623e8f9e2d7"
 
 # Public Render URL of the static storefront-web deploy. Non-secret; safe to
 # commit. Update when the Render service is renamed.

@@ -34,7 +34,7 @@ the worker, courier-api `/v1/seo/*`, or the storefront-web shell. Exits non-zero
 on any failure, so it's CI-friendly.
 
 ```bash
-./scripts/canary.sh                                  # default: saigon-taste.runyourtable.com
+./scripts/canary.sh                                  # default: saigontasteyeg.com
 ./scripts/canary.sh joes.runyourtable.com            # a different subdomain tenant
 ./scripts/canary.sh pizzaplace.com                   # a custom-domain tenant
 ```

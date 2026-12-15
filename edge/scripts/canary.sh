@@ -6,7 +6,7 @@
 # broken. Safe to run anytime — pure HTTP reads, no side effects.
 #
 # Usage:
-#   ./scripts/canary.sh                                    # checks saigon-taste
+#   ./scripts/canary.sh                                    # checks saigontasteyeg.com
 #   ./scripts/canary.sh some-other.runyourtable.com        # specific host
 #   ./scripts/canary.sh pizzaplace.com                     # custom domain works too
 #
@@ -17,7 +17,7 @@
 
 set -uo pipefail
 
-HOST="${1:-saigon-taste.runyourtable.com}"
+HOST="${1:-saigontasteyeg.com}"
 API_HOST="${API_HOST:-api.runyourtable.com}"
 BASE="https://${HOST}"
 fail=0

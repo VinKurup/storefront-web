@@ -209,9 +209,6 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   };
 
   const subtotalCents = cart.reduce((sum, c) => sum + cartItemTotal(c), 0);
-  // Rate is server-computed from the restaurant's province; the backend
-  // recomputes authoritatively at checkout, so this is display-only.
-  const taxCents = Math.round((subtotalCents * (restaurant.taxRatePercent ?? 0)) / 100);
 
   // Coupon state. `promoInput` is the raw text in the input box. `appliedPromo`
   // is the server-validated quote; only the latter affects totals. `promoError`
@@ -311,6 +308,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   }, [cart, subtotalCents]);
 
   const discountCents = appliedPromo?.discountInCents ?? 0;
+  // Discounts come off before tax. Rate is server-computed from the restaurant's
+  // province; the backend recomputes authoritatively at checkout, so this is display-only.
+  const taxCents = Math.round(((subtotalCents - discountCents) * (restaurant.taxRatePercent ?? 0)) / 100);
 
   // Tip — a kitchen tip for the pickup pilot (no driver yet), so it rides along
   // to the restaurant. Single input with a $/% unit toggle; tax is not charged on the tip.

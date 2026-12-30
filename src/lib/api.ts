@@ -95,6 +95,8 @@ export interface Restaurant {
   isActive: boolean;
   deliveryEnabled: boolean;
   acceptedPaymentMethods: PaymentMethod[];
+  /** Orders go to the restaurant's POS: pay at pickup only, and the restaurant accepts each order. */
+  posEnabled?: boolean;
   /** Server-computed sales-tax rate (percent) for this restaurant's province. */
   taxRatePercent?: number;
   acceptsReservations: boolean;
@@ -353,6 +355,8 @@ export interface IsOpenResult {
   closesAt?: string;
   /** Human-readable reason when an exception is in effect (e.g. "Canada Day"). */
   reason?: string;
+  /** Within opening hours, but not taking orders right now. */
+  paused?: boolean;
 }
 
 export async function fetchRestaurantIsOpen(restaurantId: string): Promise<IsOpenResult> {

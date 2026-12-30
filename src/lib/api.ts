@@ -221,6 +221,8 @@ export interface Modifier {
   priceInCents: number;
   isDefault: boolean;
   isAvailable: boolean;
+  /** The POS's id, for a menu that comes from a POS. */
+  externalId?: string | null;
 }
 
 export interface ModifierGroup {
@@ -361,6 +363,10 @@ export interface IsOpenResult {
   reason?: string;
   /** Within opening hours, but not taking orders right now. */
   paused?: boolean;
+  /** Shortest time to pickup, if the restaurant's POS has set one. */
+  minPickupMinutes?: number;
+  /** What the POS says is out of stock, by its own ids. */
+  outOfStock?: { dishIds: string[]; optionIds: string[] };
 }
 
 export async function fetchRestaurantIsOpen(restaurantId: string): Promise<IsOpenResult> {

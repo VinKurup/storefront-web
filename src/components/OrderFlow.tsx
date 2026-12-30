@@ -88,7 +88,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   // while scrolling, instead of stacking below the menu. See `useBottomSheet`.
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const acceptedMethods = restaurant.acceptedPaymentMethods ?? ['ONLINE', 'IN_STORE'];
+  const acceptedMethods: PaymentMethod[] = restaurant.posEnabled
+    ? ['IN_STORE']
+    : (restaurant.acceptedPaymentMethods ?? ['ONLINE', 'IN_STORE']);
   const defaultPaymentMethod: PaymentMethod = acceptedMethods.includes('ONLINE')
     ? 'ONLINE'
     : 'IN_STORE';
@@ -489,12 +491,17 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
         <div className="mb-6 text-5xl">✓</div>
         <h1 className="mb-3 text-3xl font-bold text-[var(--color-primary)]" style={{ fontFamily: themeHeadingFont }}>Order placed</h1>
-        <p className="mb-2 font-semibold text-[var(--color-primary)]">{pickupLabel}</p>
+        <p className="mb-2 font-semibold text-[var(--color-primary)]">{restaurant.posEnabled ? 'Waiting for the restaurant' : pickupLabel}</p>
         <p className="mb-4 text-[var(--color-muted)]">
           {step.paymentMethod === 'ONLINE'
             ? "We've received your payment. We'll email "
-            : "Pay when you pick up. We'll email "}
-          <strong className="text-[var(--color-primary)]">{email}</strong> when your order is ready.
+            : restaurant.posEnabled
+              ? "Pay at pickup. We'll email "
+              : "Pay when you pick up. We'll email "}
+          <strong className="text-[var(--color-primary)]">{email}</strong>{' '}
+          {restaurant.posEnabled
+            ? 'as soon as the restaurant accepts your order, with your pickup time.'
+            : 'when your order is ready.'}
         </p>
         {isSignedIn && step.pointsToEarn > 0 && (
           <p className="mb-8 text-[var(--color-muted)]">
@@ -776,6 +783,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 totalCents={totalCents}
                 onSubmit={onSubmit}
                 isClosed={isClosed}
+                isPaused={!!isOpenStatus?.paused}
+                payAtPickupOnly={!!restaurant.posEnabled}
                 closedReason={isOpenStatus?.reason}
                 closedReopens={closedReopens}
                 restaurantName={restaurant.name}
@@ -1069,6 +1078,8 @@ interface CheckoutFormProps {
   totalCents: number;
   onSubmit: (e?: React.BaseSyntheticEvent) => void;
   isClosed: boolean;
+  isPaused: boolean;
+  payAtPickupOnly: boolean;
   closedReason?: string;
   closedReopens: string | null;
   restaurantName: string;
@@ -1085,6 +1096,8 @@ function CheckoutForm({
   totalCents,
   onSubmit,
   isClosed,
+  isPaused,
+  payAtPickupOnly,
   closedReason,
   closedReopens,
   restaurantName,
@@ -1187,14 +1200,22 @@ function CheckoutForm({
         <span>Email me deals and updates from {restaurantName}.</span>
       </label>
 
+      {payAtPickupOnly && <p className="text-sm font-semibold text-[var(--color-primary)]">Pay at pickup</p>}
+
       {submitError && <p className="text-sm text-red-500">{submitError}</p>}
 
       {isClosed && (
         <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-semibold">We're closed right now.</p>
+          <p className="font-semibold">{isPaused ? 'Online ordering is paused.' : "We're closed right now."}</p>
           <p className="mt-0.5 text-xs">
-            {closedReason ? `${closedReason}. ` : ''}
-            {closedReopens ? `We reopen ${closedReopens}.` : 'Check back during our normal hours.'}
+            {isPaused ? (
+              'Please try again in a few minutes.'
+            ) : (
+              <>
+                {closedReason ? `${closedReason}. ` : ''}
+                {closedReopens ? `We reopen ${closedReopens}.` : 'Check back during our normal hours.'}
+              </>
+            )}
           </p>
         </div>
       )}
@@ -1206,7 +1227,9 @@ function CheckoutForm({
         className="w-full rounded py-3 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
       >
         {isClosed
-          ? 'Closed — orders unavailable'
+          ? isPaused
+            ? 'Paused — orders unavailable'
+            : 'Closed — orders unavailable'
           : submitting
             ? 'Working…'
             : paymentMethod === 'ONLINE'

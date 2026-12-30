@@ -427,7 +427,12 @@ export interface CouponQuoteResponse {
 export async function validateCoupon(args: {
   restaurantId: string;
   code: string;
-  items: Array<{ menuItemId?: string; quantity: number; unitPriceInCents: number }>;
+  items: Array<{
+    menuItemId?: string;
+    quantity: number;
+    unitPriceInCents: number;
+    modifiers: Array<{ priceInCents: number; quantity: number }>;
+  }>;
   subtotalInCents: number;
 }): Promise<CouponQuoteResponse> {
   const res = await fetch(`${API_URL}/v1/coupons/validate`, {

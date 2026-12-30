@@ -241,6 +241,9 @@ export interface MenuItem {
   imageUrl?: string;
   status: string;
   tags: string[];
+  /** The POS's id and tax rate, for a menu that comes from a POS. */
+  externalId?: string | null;
+  taxRatePercent?: number;
   modifierGroups: Array<{ group: ModifierGroup; sortOrder: number }>;
 }
 
@@ -273,6 +276,7 @@ export interface CartItem {
   menuItemId: string;
   name: string;
   unitPriceInCents: number;
+  taxRatePercent: number;
   qty: number;
   modifiers: SelectedModifier[];
   /** Kitchen note for this line (e.g. "no squid"). Undefined = no note box open. */
@@ -425,6 +429,8 @@ export type CheckoutResponse =
 export interface CouponQuoteResponse {
   code: string;
   discountInCents: number;
+  /** Per item, in the order they were sent. All 0 when the discount is on the whole order. */
+  lineDiscountsInCents?: number[];
   summary: string;
 }
 

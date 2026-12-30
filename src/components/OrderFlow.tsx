@@ -240,6 +240,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           menuItemId: c.menuItemId,
           quantity: c.qty,
           unitPriceInCents: c.unitPriceInCents,
+          modifiers: c.modifiers.map((m) => ({ priceInCents: m.priceInCents, quantity: m.quantity })),
         })),
         subtotalInCents: subtotalCents,
       });
@@ -290,6 +291,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             menuItemId: c.menuItemId,
             quantity: c.qty,
             unitPriceInCents: c.unitPriceInCents,
+            modifiers: c.modifiers.map((m) => ({ priceInCents: m.priceInCents, quantity: m.quantity })),
           })),
           subtotalInCents: subtotalCents,
         });

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useTheme } from '#/lib/useTheme';
+import { applyStock } from '#/lib/stock';
 import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
 import { MenuAndCart } from '#/components/MenuAndCart';
 import { headingFontFamily } from '#/components/storefront/theme-utils';
@@ -43,7 +44,7 @@ function MenuPage() {
           {restaurant.address}, {restaurant.city}
         </p>
       </div>
-      <MenuAndCart restaurant={restaurant} categories={menu} isOpenStatus={isOpenStatus} theme={storefront.theme} pendingPromoCode={promo} />
+      <MenuAndCart restaurant={restaurant} categories={applyStock(menu, isOpenStatus?.outOfStock)} isOpenStatus={isOpenStatus} theme={storefront.theme} pendingPromoCode={promo} />
     </div>
   );
 }

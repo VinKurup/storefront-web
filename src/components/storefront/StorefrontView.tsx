@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { StorefrontResponse } from '#/lib/api';
 import { useTheme } from '#/lib/useTheme';
+import { applyStock } from '#/lib/stock';
 import { useRestaurantIsOpen } from '#/lib/useRestaurantIsOpen';
 import { SectionRenderer } from './SectionRenderer';
 import { StorefrontHeader } from './StorefrontHeader';
@@ -27,10 +28,11 @@ interface StorefrontViewProps {
  * from (host lookup vs token-gated draft).
  */
 export function StorefrontView({ data, previewMode = false }: StorefrontViewProps) {
-  const { storefront, restaurant, menu } = data;
+  const { storefront, restaurant } = data;
   useTheme(storefront.theme);
 
   const isOpenStatus = useRestaurantIsOpen(restaurant.id);
+  const menu = applyStock(data.menu, isOpenStatus?.outOfStock);
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
 
   const [drawerOpen, setDrawerOpen] = useState(false);

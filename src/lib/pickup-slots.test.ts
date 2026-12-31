@@ -11,6 +11,11 @@ describe('buildPickupSlots', () => {
     expect(slots[0].value).toBe('2026-11-03T17:30:00.000Z');
   });
 
+  it("starts later when the restaurant's POS needs more time", () => {
+    const slots = buildPickupSlots(new Date('2026-11-03T17:03:00Z'), '2026-11-03T18:30:00Z', TZ, 45);
+    expect(slots.map((s) => s.label)).toEqual(['1:00 PM', '1:15 PM', '1:30 PM']);
+  });
+
   it('is empty when closed or closing within 20 min', () => {
     expect(buildPickupSlots(new Date('2026-11-03T17:00:00Z'), undefined, TZ)).toEqual([]);
     expect(buildPickupSlots(new Date('2026-11-03T17:00:00Z'), '2026-11-03T17:10:00Z', TZ)).toEqual([]);

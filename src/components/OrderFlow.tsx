@@ -353,7 +353,8 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
 
   // Scheduled-pickup slots for later today. If the chosen slot drifts too
   // close (the clock ticks every minute), fall back to ASAP.
-  const pickupSlots = buildPickupSlots(now, isOpenStatus?.closesAt, restaurant.timezone);
+  const minPickupMinutes = isOpenStatus?.minPickupMinutes ?? ASAP_PICKUP_MINUTES;
+  const pickupSlots = buildPickupSlots(now, isOpenStatus?.closesAt, restaurant.timezone, minPickupMinutes);
   const pickupTime = form.watch('pickupTime');
   useEffect(() => {
     if (pickupTime !== 'ASAP' && !pickupSlots.some((s) => s.value === pickupTime)) {
@@ -496,7 +497,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     const chosenPickup = form.getValues('pickupTime');
     const pickupLabel =
       chosenPickup === 'ASAP'
-        ? `Ready for pickup in about ${ASAP_PICKUP_MINUTES} minutes.`
+        ? `Ready for pickup in about ${minPickupMinutes} minutes.`
         : `Pickup at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: restaurant.timezone }).format(new Date(chosenPickup))}.`;
     return (
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
@@ -800,6 +801,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
                 closedReopens={closedReopens}
                 restaurantName={restaurant.name}
                 pickupSlots={pickupSlots}
+                minPickupMinutes={minPickupMinutes}
                 theme={theme}
               />
             )}
@@ -1095,6 +1097,7 @@ interface CheckoutFormProps {
   closedReopens: string | null;
   restaurantName: string;
   pickupSlots: PickupSlot[];
+  minPickupMinutes: number;
   theme?: StorefrontTheme;
 }
 
@@ -1113,6 +1116,7 @@ function CheckoutForm({
   closedReopens,
   restaurantName,
   pickupSlots,
+  minPickupMinutes,
   theme,
 }: CheckoutFormProps) {
   const { register, formState: { errors } } = form;
@@ -1161,7 +1165,7 @@ function CheckoutForm({
             Pickup time
           </label>
           <select id="pickupTime" {...register('pickupTime')} className={inputClass}>
-            <option value="ASAP">ASAP (about {ASAP_PICKUP_MINUTES} min)</option>
+            <option value="ASAP">ASAP (about {minPickupMinutes} min)</option>
             {pickupSlots.map((s) => (
               <option key={s.value} value={s.value}>
                 Today at {s.label}

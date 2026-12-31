@@ -440,6 +440,8 @@ export interface CouponQuoteResponse {
   /** Per item, in the order they were sent. All 0 when the discount is on the whole order. */
   lineDiscountsInCents?: number[];
   summary: string;
+  /** The promo depends on the shopper's account or history, so checkout refuses it for guests. */
+  requiresSignIn?: boolean;
 }
 
 export async function validateCoupon(args: {
@@ -452,7 +454,7 @@ export async function validateCoupon(args: {
     modifiers: Array<{ priceInCents: number; quantity: number }>;
   }>;
   subtotalInCents: number;
-}): Promise<CouponQuoteResponse> {
+}, { isGuest }: { isGuest: boolean }): Promise<CouponQuoteResponse> {
   const res = await fetch(`${API_URL}/v1/coupons/validate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -462,7 +464,11 @@ export async function validateCoupon(args: {
     const body = await res.json().catch(() => null);
     throw new Error(body?.message ?? 'Promo code is invalid');
   }
-  return res.json();
+  const quote: CouponQuoteResponse = await res.json();
+  if (quote.requiresSignIn && isGuest) {
+    throw new Error('Sign in to use this promo. We need to check your account first.');
+  }
+  return quote;
 }
 
 export async function checkout(req: CheckoutRequest): Promise<CheckoutResponse> {

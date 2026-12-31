@@ -1,3 +1,5 @@
+import type { DishTax } from './tax';
+
 /**
  * On platform-owned hosts (runyourtable.com and its subdomains), the SPA hits
  * the API directly at its absolute origin. On custom-domain hosts, it hits
@@ -243,9 +245,9 @@ export interface MenuItem {
   imageUrl?: string;
   status: string;
   tags: string[];
-  /** The POS's id and tax rate, for a menu that comes from a POS. */
+  /** The POS's id and taxes, for a menu that comes from a POS. */
   externalId?: string | null;
-  taxRatePercent?: number;
+  taxes?: DishTax[];
   modifierGroups: Array<{ group: ModifierGroup; sortOrder: number }>;
 }
 
@@ -278,7 +280,7 @@ export interface CartItem {
   menuItemId: string;
   name: string;
   unitPriceInCents: number;
-  taxRatePercent: number;
+  taxes: DishTax[];
   qty: number;
   modifiers: SelectedModifier[];
   /** Kitchen note for this line (e.g. "no squid"). Undefined = no note box open. */

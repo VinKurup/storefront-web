@@ -16,7 +16,7 @@ import { useBridgeSession } from '#/lib/bridge-session';
 import { useMediaQuery } from '#/lib/useMediaQuery';
 import { buildPrimarySignInUrl } from '#/lib/host';
 import { categoryAnchorId } from '#/lib/category-slug';
-import { computeTaxInCents, taxRateForDish } from '#/lib/tax';
+import { computeTaxInCents, taxesForDish } from '#/lib/tax';
 import type {
   IsOpenResult,
   MenuItem,
@@ -161,7 +161,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           menuItemId: item.id,
           name: item.name,
           unitPriceInCents: item.priceInCents,
-          taxRatePercent: taxRateForDish(restaurant, item),
+          taxes: taxesForDish(restaurant, item),
           qty: 1,
           modifiers: selectedModifiers,
         },
@@ -205,7 +205,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           menuItemId: item.id,
           name: item.name,
           unitPriceInCents: item.priceInCents,
-          taxRatePercent: taxRateForDish(restaurant, item),
+          taxes: taxesForDish(restaurant, item),
           qty: newQty,
           modifiers: [],
         },
@@ -322,7 +322,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
     cart.map((c, i) => ({
       totalInCents: cartItemTotal(c),
       discountInCents: lineDiscounts[i],
-      taxRatePercent: c.taxRatePercent,
+      taxes: c.taxes,
     })),
     discountCents - lineDiscounts.reduce((sum, d) => sum + d, 0),
   );

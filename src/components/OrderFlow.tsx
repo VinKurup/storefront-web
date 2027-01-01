@@ -75,8 +75,9 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   const themeHeadingFont = headingFontFamily(theme);
   const isClosed = isOpenStatus ? !isOpenStatus.isOpen : false;
   const closedReopens = isClosed ? formatReopens(isOpenStatus?.opensAt, restaurant.timezone) : null;
-  const { session, signOut } = useBridgeSession();
+  const { session, loading: sessionLoading, signOut } = useBridgeSession();
   const isSignedIn = !!session;
+  const isGuest = !sessionLoading && !session;
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -248,7 +249,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
           modifiers: c.modifiers.map((m) => ({ priceInCents: m.priceInCents, quantity: m.quantity })),
         })),
         subtotalInCents: subtotalCents,
-      });
+      }, { isGuest });
       setAppliedPromo(quote);
       setPromoInput(quote.code);
     } catch (err) {
@@ -279,13 +280,15 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
   }, [pendingPromoCode, cart, subtotalCents]);
 
   // Re-validate an applied promo if the cart changes (item-restricted /
-  // BOGO discounts can recompute). If validation now fails, clear it.
+  // BOGO discounts can recompute) or the shopper signs out. If validation now fails, clear it.
   useEffect(() => {
     if (!appliedPromo) return;
     if (cart.length === 0 || subtotalCents === 0) {
       setAppliedPromo(null);
       return;
     }
+    // The payment's amount is already set, so the total on screen must not change.
+    if (step.kind === 'paying') return;
     let cancelled = false;
     void (async () => {
       try {
@@ -299,7 +302,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
             modifiers: c.modifiers.map((m) => ({ priceInCents: m.priceInCents, quantity: m.quantity })),
           })),
           subtotalInCents: subtotalCents,
-        });
+        }, { isGuest });
         if (!cancelled) setAppliedPromo(quote);
       } catch (err) {
         if (!cancelled) {
@@ -312,7 +315,7 @@ export function OrderFlow({ restaurant, categories, compact = false, isOpenStatu
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, subtotalCents]);
+  }, [cart, subtotalCents, isGuest, step.kind]);
 
   const discountCents = appliedPromo?.discountInCents ?? 0;
   // Discounts come off before tax. The backend recomputes authoritatively at

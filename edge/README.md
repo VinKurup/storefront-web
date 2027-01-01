@@ -17,6 +17,9 @@ wrangler login                 # one-time, browser OAuth
 #    wrangler.toml, so a deploy alone doesn't change live traffic.
 wrangler deploy
 
+# Staging is a separate worker on its own domain (see courier-api/docs/staging.md).
+wrangler deploy --env staging
+
 # Tail live worker logs (useful during rollout / debugging).
 wrangler tail
 ```

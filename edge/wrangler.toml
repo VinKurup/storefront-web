@@ -9,6 +9,17 @@ account_id = "1f89fe30cca473fa1c22d623e8f9e2d7"
 # commit. Update when the Render service is renamed.
 [vars]
 RENDER_ORIGIN = "https://storefront-web-0ww6.onrender.com"
+BASE_DOMAIN = "runyourtable.com"
 
 # Routes are configured in the Cloudflare dashboard, not here, so `wrangler
 # deploy` can't accidentally point live traffic at a broken build.
+
+# Staging: `wrangler deploy --env staging`. A separate worker on a separate
+# domain, so its routes live here. Setup: courier-api/docs/staging.md.
+[env.staging]
+name = "rt-storefront-edge-staging"
+routes = [{ pattern = "*.runyourtable-staging.com/*", zone_name = "runyourtable-staging.com" }]
+
+[env.staging.vars]
+RENDER_ORIGIN = "https://rt-staging-storefront.onrender.com"
+BASE_DOMAIN = "runyourtable-staging.com"
